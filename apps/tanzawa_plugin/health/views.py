@@ -19,8 +19,14 @@ class Health(generic.TemplateView):
 
     def setup(self, request, *args, **kwargs):
         super().setup(request, *args, **kwargs)
-        self.weight = models.Weight.objects.latest("measured_at")
-        self.mood = models.Mood.objects.latest("measured_at")
+        try:
+            self.weight = models.Weight.objects.latest("measured_at")
+        except models.Weight.DoesNotExist:
+            self.weight = None
+        try:
+            self.mood = models.Mood.objects.latest("measured_at")
+        except models.Mood.DoesNotExist:
+            self.mood = None
 
     def get_context_data(self, **kwargs):
         return super().get_context_data(page_title="Health", nav="health", weight=self.weight, mood=self.mood)
