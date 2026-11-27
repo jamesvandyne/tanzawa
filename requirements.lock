@@ -1,7 +1,7 @@
 arrow==1.2.3
-asgiref==3.8.1
-Django==5.2.14
-sqlparse==0.4.1
+asgiref==3.9.1
+Django==6.1.2
+sqlparse==0.5.0
 django-webmention==3.0.0
 django-taggit==5.0.1
 djangorestframework==3.18.3
