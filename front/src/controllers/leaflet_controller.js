@@ -92,16 +92,9 @@ export default class extends Controller {
     }
 
 
-    async reverse(latlng)  {
-        const url = this.provider.endpoint({
-          query: {lat: latlng.lat, lon: latlng.lng},
-          type: 1,
-        });
-
-        const request = await fetch(url);
-        const json = await request.json();
-        return this.provider.parse({ data: json });
-  }
+    reverse(latlng) {
+        return this.provider.reverse({ lat: latlng.lat, lng: latlng.lng });
+    }
 
     serializePoint(latlng) {
         this.serializeTarget.value = JSON.stringify({
