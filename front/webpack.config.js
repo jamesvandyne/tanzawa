@@ -46,12 +46,6 @@ const tailwindConfig = {
       },
     ],
   },
-  // Optional for webpack-dev-server
-  devServer: {
-    watchContentBase: true,
-    contentBase: path.resolve(__dirname, "dist"),
-    open: true,
-  },
 };
 
 
