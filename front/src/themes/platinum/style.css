@@ -37,14 +37,22 @@
   }
 }
 
-.selected {
-  @apply border-r-4  border-secondary;
-}
+/*
+  Custom rules live in the utilities layer, after Tailwind's own utilities.
+  Un-layered CSS would beat every layered rule (including the main stylesheet's),
+  so this keeps the Tailwind v3 behavior: this theme loads after the main
+  stylesheet, so it wins ties, and normal specificity applies.
+*/
+@layer utilities {
+    .selected {
+      @apply border-r-4  border-secondary;
+    }
 
-.primary-button {
-    @apply rounded-sm bg-primary-600 border-primary-800 px-3 py-1 border;
-}
+    .primary-button {
+        @apply rounded-sm bg-primary-600 border-primary-800 px-3 py-1 border;
+    }
 
-main.content blockquote {
-    @apply border-l-2 border-secondary mb-4 pl-2 max-w-prose;
+    main.content blockquote {
+        @apply border-l-2 border-secondary mb-4 pl-2 max-w-prose;
+    }
 }
