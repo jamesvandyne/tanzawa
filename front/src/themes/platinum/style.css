@@ -1,4 +1,16 @@
-@import 'tailwindcss' source(none);
+/*
+  The main stylesheet already generates every utility class (it scans all templates).
+  This theme loads after it, so if its own copies of those utilities shared the
+  `utilities` layer they'd win on source order: e.g. `grid-cols-3` here beat the main
+  sheet's `md:grid-cols-8`, breaking responsive layouts like /runs/.
+  Put the theme's generated utilities in a sub-layer instead. Rules placed directly in
+  `utilities` (the main sheet's, and this theme's custom rules below) outrank it, while
+  theme colors still apply via the @theme variables this file overrides.
+*/
+@layer theme, base, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/preflight.css' layer(base);
+@import 'tailwindcss/utilities.css' layer(utilities.platinum) source(none);
 
 @source '../../../../apps/templates/base_public.html';
 @source '../../../../apps/templates/registration/login.html';
