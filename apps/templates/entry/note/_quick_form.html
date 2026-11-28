@@ -11,7 +11,7 @@
         <div class="mx-2 mt-2">
             {# TODO: Extract these segmented controls to a proper widget #}
             {{ form.m_post_status.label_tag }}
-            <div class="grid grid-flow-col border border-secondary rounded text-secondary-900 text-center mt-2">
+            <div class="grid grid-flow-col border border-secondary rounded-sm text-secondary-900 text-center mt-2">
                 {% for choice in form.m_post_status %}
                     <div>
                         {{ choice.tag }}
@@ -22,7 +22,7 @@
         </div>
         <div class="mx-2 mt-2">
             {{ form.visibility.label_tag }}
-            <div class="grid grid-flow-col border border-secondary rounded text-secondary-900 text-center mt-2">
+            <div class="grid grid-flow-col border border-secondary rounded-sm text-secondary-900 text-center mt-2">
                 {% for choice in form.visibility %}
                     <div>
                         {{ choice.tag }}
@@ -51,6 +51,6 @@
         {% include "entry/fragments/syndication_form.html" with open="closed" %}
     </div>
     <div class="mt-2 mx-2">
-        <button class="rounded text-white bg-malachite-800 border-malachite-900 px-3 py-1 border w-full" form="entry" >Publish</button>
+        <button class="rounded-sm text-white bg-malachite-800 border-malachite-900 px-3 py-1 border w-full" form="entry" >Publish</button>
     </div>
 </form>

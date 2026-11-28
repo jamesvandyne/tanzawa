@@ -35,7 +35,7 @@
 
         </div>
             <div class="mt-2 md:flex md:mt-8">
-                <div class="md:flex flex-col flex-grow">
+                <div class="md:flex flex-col grow">
                 {% if highlight_kind.kind %}
                 <div class="mb-2 md:mb-4">
                     <h1>{{ highlight_kind.kind.icon }} {{ highlight_kind.kind.name }}{{ highlight_kind.posts|pluralize:"s" }}</h1>
@@ -102,7 +102,7 @@
 
             {% if generation %}
             <div class="mt-2 md:flex md:mt-8">
-                <div class="md:flex flex-col flex-grow">
+                <div class="md:flex flex-col grow">
                     <div class="mb-2 md:mb-4">
                         <h1>☀️ Solar Generation</h1>
                         <p>The <a href="https://solar.jamesvandyne.com" class="underline">solar panels</a> on my roof have generated:</p>
@@ -116,7 +116,7 @@
             {% endif %}
             {% if webmentions %}
             <div class="mt-2 md:flex md:mt-8">
-                <div class="md:flex flex-col flex-grow">
+                <div class="md:flex flex-col grow">
                     <div class="mb-2 md:mb-4">
                         <h1>💬️ Latest webmentions</h1>
                         <ol>

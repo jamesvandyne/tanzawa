@@ -14,7 +14,7 @@
             </div>
             <div class="mx-2 mt-2">
                 {{ form.weight_unit.weight_unit }}
-                <div class="grid grid-flow-col border border-secondary rounded text-secondary-900 text-center mt-2">
+                <div class="grid grid-flow-col border border-secondary rounded-sm text-secondary-900 text-center mt-2">
                 {% for choice in form.weight_unit %}
                     <div>
                         {{ choice.tag }}
@@ -26,7 +26,7 @@
             <div class="mx-2 mt-2 flex flex-col">
                 {{ form.mood.label_tag }}
                 <span class="help-text">{{ form.mood.help_text }}</span>
-                <div class="grid grid-flow-col border border-secondary rounded text-secondary-900 text-center mt-2">
+                <div class="grid grid-flow-col border border-secondary rounded-sm text-secondary-900 text-center mt-2">
                     {% for choice in form.mood %}
                         <div>
                             {{ choice.tag }}
@@ -38,6 +38,6 @@
         </section>
     </div>
      <div class="mt-2 mx-2">
-        <button class="rounded text-white bg-malachite-800 border-malachite-900 px-3 py-1 border w-full" form="health" >Save</button>
+        <button class="rounded-sm text-white bg-malachite-800 border-malachite-900 px-3 py-1 border w-full" form="health" >Save</button>
     </div>
 </form>

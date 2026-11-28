@@ -1,7 +1,80 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import 'tailwindcss' source(none);
 
+@source '../../apps/**/*.html';
+@source '../../apps/**/forms.py';
+@source '../../apps/**/forms/**/*.py';
+@source '../../apps/interfaces/public/**/*.py';
+@source '../src/**/*.js';
+@source not '../../apps/.venv*';
+
+@theme {
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  --color-primary: #fbf7ef;
+
+  --color-secondary-600: #e2ded7;
+  --color-secondary-700: #b8a18c;
+  --color-secondary-900: #78695b;
+  --color-secondary: #78695b;
+
+  --color-bianca-50: #fffffe;
+  --color-bianca-100: #fffefd;
+  --color-bianca-200: #fefdfb;
+  --color-bianca-300: #fdfcf9;
+  --color-bianca-400: #fcf9f4;
+  --color-bianca-500: #fbf7ef;
+  --color-bianca-600: #e2ded7;
+  --color-bianca-700: #bcb9b3;
+  --color-bianca-800: #97948f;
+  --color-bianca-900: #7b7975;
+
+  --color-negroni-50: #fffdfc;
+  --color-negroni-100: #fefbf8;
+  --color-negroni-200: #fdf5ee;
+  --color-negroni-300: #fbefe3;
+  --color-negroni-400: #f8e2cf;
+  --color-negroni-500: #f5d6ba;
+  --color-negroni-600: #ddc1a7;
+  --color-negroni-700: #b8a18c;
+  --color-negroni-800: #938070;
+  --color-negroni-900: #78695b;
+
+  --color-malachite-50: #f4fef7;
+  --color-malachite-100: #e9fdef;
+  --color-malachite-200: #c8fad6;
+  --color-malachite-300: #a7f6bd;
+  --color-malachite-400: #64f08c;
+  --color-malachite-500: #22e95a;
+  --color-malachite-600: #1fd251;
+  --color-malachite-700: #1aaf44;
+  --color-malachite-800: #148c36;
+  --color-malachite-900: #11722c;
+
+  --text-5xl: 5em;
+  --text-5xl--line-height: 1em;
+
+  --spacing-99: 45rem;
+}
+
+/*
+  Tailwind v4's preflight makes form controls transparent and zeroes the
+  padding on every element. Keep the browser defaults Tailwind v3 left alone:
+  white text inputs/textareas/selects and padded <option>s.
+*/
+@layer base {
+  input:where(:not([type=button], [type=reset], [type=submit])),
+  textarea,
+  select {
+    background-color: revert;
+  }
+
+  option {
+    padding: revert;
+  }
+}
 
 .trix-button-group, .trix-content {
     @apply bg-white;
@@ -44,15 +117,15 @@ main.content ul, .trix-content ul {
 }
 
 .green-button, .primary-button {
-    @apply rounded text-white bg-malachite-800 border-malachite-900 px-3 py-1 border;
+    @apply rounded-sm text-white bg-malachite-800 border-malachite-900 px-3 py-1 border;
 }
 
 .outline-button {
-    @apply rounded border-negroni-900 text-negroni-800 border px-3 py-1;
+    @apply rounded-sm border-negroni-900 text-negroni-800 border px-3 py-1;
 }
 
 .input-field {
-    @apply appearance-none border border-bianca-800 w-full py-2 px-3 leading-tight focus:outline-none focus:ring-0;
+    @apply appearance-none border border-bianca-800 w-full py-2 px-3 leading-tight focus:outline-hidden focus:ring-0;
     border-radius: 3px;
 }
 
@@ -61,7 +134,7 @@ main.content ul, .trix-content ul {
 }
 
 .trix-content {
-    @apply focus:ring-0 focus:outline-none;
+    @apply focus:ring-0 focus:outline-hidden;
 }
 
 .content h1 {
@@ -74,7 +147,7 @@ main.content ul, .trix-content ul {
 }
 
 details.button-summary {
-    @apply rounded text-white bg-malachite-800 border-malachite-900 px-3 py-1 border;
+    @apply rounded-sm text-white bg-malachite-800 border-malachite-900 px-3 py-1 border;
 }
 
 details.button-summary > summary::marker {

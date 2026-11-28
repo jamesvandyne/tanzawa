@@ -1,15 +1,48 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import 'tailwindcss' source(none);
 
+@source '../../../../apps/templates/base_public.html';
+@source '../../../../apps/templates/registration/login.html';
+@source '../../../../apps/templates/public/**/*.html';
+@source '../../public_controllers/*.js';
 
+@theme {
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-black: #000000;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  --color-primary: #dddddd;
+  --color-primary-600: #cccccc;
+  --color-primary-800: #bfbfbf;
+
+  --color-secondary: #999cfc;
+  --color-secondary-600: #97948f; /* bianca-800 */
+  --color-secondary-800: #7476d6;
+  --color-secondary-900: #1a1c64;
+
+  --spacing-99: 45rem;
+}
+
+/* Keep the browser's default form-control backgrounds and option padding (see front/css/style.css). */
+@layer base {
+  input:where(:not([type=button], [type=reset], [type=submit])),
+  textarea,
+  select {
+    background-color: revert;
+  }
+
+  option {
+    padding: revert;
+  }
+}
 
 .selected {
   @apply border-r-4  border-secondary;
 }
 
 .primary-button {
-    @apply rounded bg-primary-600 border-primary-800 px-3 py-1 border;
+    @apply rounded-sm bg-primary-600 border-primary-800 px-3 py-1 border;
 }
 
 main.content blockquote {

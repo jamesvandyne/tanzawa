@@ -1,6 +1,6 @@
 <div hx-target="this" hx-swap="outerHTML">
     <form class="flex" hx-post="{% url 'change_reply_title' t_entry_id %}">
-        <div class="flex flex-col flex-grow">
+        <div class="flex flex-col grow">
             {{ form.errors }}
             <div>
                 {{ form.title.label }}
