@@ -29,6 +29,7 @@ django-meta==2.1.0
 factory_boy==3.2.1
 envparse==0.2.0
 django-htmx==1.29.0
+sentry-sdk==3.0.1
 polyline==1.4.0
 cairosvg==2.5.2
 PyMuPDF==1.27.2.3

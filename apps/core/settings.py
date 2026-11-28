@@ -251,7 +251,9 @@ if env.bool("ENABLE_SENTRY", default=False):
             DjangoIntegration(),
         ],
         traces_sample_rate=1.0,
-        send_default_pii=True,
+        # Attach the logged-in user to events. Cookies, headers and query
+        # params are still collected, with sensitive keys filtered.
+        data_collection={"user_info": True},
     )
 
 
