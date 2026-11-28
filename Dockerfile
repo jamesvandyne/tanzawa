@@ -1,4 +1,4 @@
-FROM python:3
+FROM python:3.15.2
 
 COPY requirements.txt .
 COPY requirements_dev.txt .

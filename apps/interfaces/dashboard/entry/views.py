@@ -401,7 +401,7 @@ class CreateReplyView(CreateEntryView):
         )
         return redirect(self.get_redirect_url(entry=entry))
 
-    def form_invalid(self, form, named_forms):
+    def form_invalid(self, form, named_forms=None):
         context = self.get_context_data(form=form)
         return TemplateResponse(self.request, "entry/reply/_form.html", context)
 
@@ -514,7 +514,7 @@ class CreateBookmarkView(CreateEntryView):
         )
         return redirect(self.get_redirect_url(entry=entry))
 
-    def form_invalid(self, form):
+    def form_invalid(self, form, named_forms=None):
         context = self.get_context_data(form=form)
         return TemplateResponse(self.request, "entry/bookmark/_form.html", context)
 

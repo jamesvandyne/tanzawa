@@ -128,5 +128,5 @@ class StreamFeed(AllEntriesFeed):
     def get_object(self, request, stream_slug: str):
         return get_object_or_404(MStream.objects.visible(request.user), slug=stream_slug)
 
-    def items(self, obj):
+    def items(self, obj):  # type: ignore[override]
         return post_queries.get_public_posts_for_user(self.request.user, stream=obj)[:10]
