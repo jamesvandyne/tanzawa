@@ -1,10 +1,10 @@
 arrow==1.2.3
-asgiref==3.8.1
-Django==5.2.14
-sqlparse==0.4.1
+asgiref==3.9.1
+Django==6.1.2
+sqlparse==0.5.0
 django-webmention==3.0.0
 django-taggit==5.0.1
-djangorestframework==3.15.2
+djangorestframework==3.18.3
 beautifulsoup4==4.11.1
 exif==1.4.2
 Pillow==10.0.1
@@ -28,8 +28,10 @@ isort==5.13.2
 django-meta==2.1.0
 factory_boy==3.2.1
 envparse==0.2.0
-django-htmx==1.13.0
+django-htmx==1.29.0
+sentry-sdk==3.0.1
 polyline==1.4.0
 cairosvg==2.5.2
 PyMuPDF==1.27.2.3
 time_machine==3.2.0
+pytest-lazy-fixtures==1.4.1

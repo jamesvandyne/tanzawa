@@ -23,4 +23,4 @@ django-htmx
 polyline
 cairosvg
 PyMuPDF
-sentry-sdk
+sentry-sdk>=3.0.1,<4
