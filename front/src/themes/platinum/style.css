@@ -67,4 +67,13 @@
     main.content blockquote {
         @apply border-l-2 border-secondary mb-4 pl-2 max-w-prose;
     }
+
+    /*
+      The main stylesheet's custom `.trix-content { bg-white }` sits directly in `utilities`,
+      so it beats the generated `bg-primary` in `utilities.platinum`. Re-declare it here so
+      `bg-primary` boxes (e.g. the home page statuses) stay grey.
+    */
+    .bg-primary {
+        background-color: var(--color-primary);
+    }
 }
