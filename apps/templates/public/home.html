@@ -100,6 +100,22 @@
                 </div>
             </div>
 
+            {% if on_this_day %}
+            <div class="mt-2 md:mt-8">
+                <h1>📅 On this day</h1>
+                <ul>
+                    {% for t_post in on_this_day %}
+                        <li class="truncate text-ellipsis">
+                            <span class="help-text">{{ t_post.dt_published|date:"Y" }}</span>
+                            <a href="{{ t_post.get_absolute_url }}" class="hover:underline">{{ t_post.ref_t_entry.t_checkin.name }}</a>
+                            {% if t_post.ref_t_entry.t_location.locality %}in {{ t_post.ref_t_entry.t_location.locality }}{% endif %}
+                        </li>
+                    {% endfor %}
+                </ul>
+                <a href="{% url 'public:on_this_day_map' %}" class="text-sm underline">See them on the map →</a>
+            </div>
+            {% endif %}
+
             {% if generation %}
             <div class="mt-2 md:flex md:mt-8">
                 <div class="md:flex flex-col grow">

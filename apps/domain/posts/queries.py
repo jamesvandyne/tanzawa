@@ -1,6 +1,8 @@
 import datetime
 
 from django.contrib.auth import models as auth_models
+from django.db.models import QuerySet
+from django.utils import timezone
 
 from core.constants import Visibility
 from data.indieweb.constants import MPostKinds, MPostStatuses
@@ -64,3 +66,40 @@ def determine_published_at(post: post_models.TPost, occurred_at: datetime.dateti
         if post.dt_published is None or not is_published(post.id):
             return occurred_at
     return None
+
+
+def get_checkins_on_day(
+    user: auth_models.User | auth_models.AnonymousUser | None, month: int, day: int
+) -> QuerySet[post_models.TPost]:
+    """
+    Get every published checkin from the given month/day across all years, oldest first.
+
+    Month/day lookups run in the current timezone (settings.TIME_ZONE), so late-night
+    checkins land on the local day rather than the UTC one.
+    """
+    user_id = user.id if user and user.is_authenticated else None
+    posts = post_models.TPost.objects.visible_for_user(user_id=user_id).filter(
+        m_post_status__key=MPostStatuses.published,
+        m_post_kind__key=MPostKinds.checkin,
+        dt_published__month=month,
+        dt_published__day=day,
+        ref_t_entry__t_location__isnull=False,
+    )
+    if not user_id:
+        posts = posts.exclude(visibility=Visibility.UNLISTED)
+    return posts.select_related(
+        "ref_t_entry__t_checkin",
+        "ref_t_entry__t_location",
+    ).order_by("dt_published")
+
+
+def get_on_this_day_highlights(
+    user: auth_models.User | auth_models.AnonymousUser | None, today: datetime.date, limit: int = 3
+) -> list[post_models.TPost]:
+    """
+    Get the first checkin from each past year on today's month/day, newest year first.
+    """
+    first_per_year: dict[int, post_models.TPost] = {}
+    for t_post in get_checkins_on_day(user, month=today.month, day=today.day).filter(dt_published__year__lt=today.year):
+        first_per_year.setdefault(timezone.localtime(t_post.dt_published).year, t_post)
+    return [first_per_year[year] for year in sorted(first_per_year, reverse=True)[:limit]]
