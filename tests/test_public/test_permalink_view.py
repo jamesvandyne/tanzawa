@@ -1,5 +1,6 @@
 import mf2py
 import pytest
+import time_machine
 from django.contrib.gis.geos import Point
 from model_bakery import baker
 
@@ -8,8 +9,12 @@ from data.indieweb.constants import MPostKinds
 
 
 @pytest.mark.django_db
-@pytest.mark.freeze_time("2020-09-28 12:59:30")
 class TestReplyRendering:
+    @pytest.fixture(autouse=True)
+    def _travel(self):
+        with time_machine.travel("2020-09-28 12:59:30+00:00", tick=False):
+            yield
+
     @pytest.fixture
     def m_post_kind(self, m_post_kinds):
         return m_post_kinds.get(key=MPostKinds.reply)
@@ -74,8 +79,12 @@ class TestReplyRendering:
 
 
 @pytest.mark.django_db
-@pytest.mark.freeze_time("2020-09-28 12:59:30")
 class TestBookmarkRendering:
+    @pytest.fixture(autouse=True)
+    def _travel(self):
+        with time_machine.travel("2020-09-28 12:59:30+00:00", tick=False):
+            yield
+
     @pytest.fixture
     def m_post_kind(self, m_post_kinds):
         return m_post_kinds.get(key=MPostKinds.bookmark)
@@ -149,8 +158,12 @@ class TestBookmarkRendering:
 
 
 @pytest.mark.django_db
-@pytest.mark.freeze_time("2020-09-28 12:59:30")
 class TestArticleRendering:
+    @pytest.fixture(autouse=True)
+    def _travel(self):
+        with time_machine.travel("2020-09-28 12:59:30+00:00", tick=False):
+            yield
+
     @pytest.fixture
     def m_post_kind(self, m_post_kinds):
         return m_post_kinds.get(key=MPostKinds.article)
@@ -231,8 +244,12 @@ class TestArticleRendering:
 
 
 @pytest.mark.django_db
-@pytest.mark.freeze_time("2020-09-28 12:59:30")
 class TestNoteRendering:
+    @pytest.fixture(autouse=True)
+    def _travel(self):
+        with time_machine.travel("2020-09-28 12:59:30+00:00", tick=False):
+            yield
+
     @pytest.fixture
     def m_post_kind(self, m_post_kinds):
         return m_post_kinds.get(key=MPostKinds.note)
@@ -277,8 +294,12 @@ class TestNoteRendering:
 
 
 @pytest.mark.django_db
-@pytest.mark.freeze_time("2020-09-28 12:59:30")
 class TestPermalinkView:
+    @pytest.fixture(autouse=True)
+    def _travel(self):
+        with time_machine.travel("2020-09-28 12:59:30+00:00", tick=False):
+            yield
+
     @pytest.fixture
     def m_post_kind(self, m_post_kinds):
         return m_post_kinds.get(key=MPostKinds.note)

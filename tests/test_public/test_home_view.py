@@ -1,6 +1,7 @@
 from unittest import mock
 
 import pytest
+import time_machine
 from django.urls import reverse
 from model_bakery import baker
 
@@ -9,8 +10,12 @@ from data.indieweb.constants import MPostKinds
 
 
 @pytest.mark.django_db
-@pytest.mark.freeze_time("2020-09-28 12:59:30")
 class TestHomeView:
+    @pytest.fixture(autouse=True)
+    def _travel(self):
+        with time_machine.travel("2020-09-28 12:59:30+00:00", tick=False):
+            yield
+
     @pytest.fixture
     def target_url(self):
         return reverse("public:home")
