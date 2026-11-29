@@ -1,0 +1,55 @@
+{%  extends "base_public.html" %}
+{% load static %}
+
+{% block breadcrumbs_block %}{% endblock %}
+
+{% block content_wrapper %}
+    <div data-controller="on-this-day-map" class="w-full flex flex-col md:flex-row">
+        <div class="w-full md:h-screen">
+            <div id="map" class="w-full h-64 md:h-screen" data-on-this-day-map-target="map"></div>
+        </div>
+        <div class="w-full md:w-5/12 md:mx-2 md:h-screen md:overflow-scroll">
+            <nav class="flex items-center justify-between mx-2 md:mx-0 my-2">
+                <a href="?date={{ previous_date }}" rel="prev" class="px-2 text-xl" aria-label="Previous day">←</a>
+                <h1 class="text-2xl text-center">On This Day<br><span class="text-lg">{{ day|date:"F j" }}</span></h1>
+                <a href="?date={{ next_date }}" rel="next" class="px-2 text-xl" aria-label="Next day">→</a>
+            </nav>
+            {% if years %}
+                <ol class="mx-2 md:mx-0">
+                {% for year in years %}
+                    <li class="border-b-2 border-secondary-600 py-2">
+                        <h2 class="text-xl flex items-center">
+                            <span class="inline-block w-3 h-3 rounded-full mr-2" data-on-this-day-map-target="swatch" data-year="{{ year.year }}"></span>
+                            {{ year.year }}
+                            <span class="help-text ml-2">
+                                {% if year.years_ago == 0 %}this year{% elif year.years_ago == 1 %}1 year ago{% else %}{{ year.years_ago }} years ago{% endif %}
+                            </span>
+                        </h2>
+                        <ol class="ml-5">
+                        {% for t_post in year.t_posts %}
+                            {% with t_entry=t_post.ref_t_entry %}
+                            <li data-on-this-day-map-target="entry"
+                                data-lat="{{ t_entry.t_location.point.y }}"
+                                data-lon="{{ t_entry.t_location.point.x }}"
+                                data-year="{{ year.year }}"
+                                data-name="{{ t_entry.t_checkin.name }}"
+                                data-bookmark="{% url 'public:post_detail' t_post.uuid %}"
+                                class="py-1"
+                            >
+                                <time class="help-text" datetime="{{ t_post.dt_published.isoformat }}">{{ t_post.dt_published|date:"H:i" }}</time>
+                                <a href="{% url 'public:post_detail' t_post.uuid %}">{{ t_entry.t_checkin.name }}</a>
+                                {% if t_entry.t_location.locality %}<span class="help-text">· {{ t_entry.t_location.locality }}</span>{% endif %}
+                            </li>
+                            {% endwith %}
+                        {% endfor %}
+                        </ol>
+                    </li>
+                {% endfor %}
+                </ol>
+            {% else %}
+                <p class="mx-2 md:mx-0">No checkins on {{ day|date:"F j" }} yet. Try the arrows to look at nearby days.</p>
+            {% endif %}
+            <p class="mx-2 md:mx-0 my-4 help-text"><a href="{% url 'public:cluster_map' %}">See every checkin on the cluster map →</a></p>
+        </div>
+    </div>
+{% endblock %}
