@@ -5,7 +5,7 @@ pytest
 pytest-django
 pytest-cov
 time-machine
-pytest-lazy-fixture
+pytest-lazy-fixtures
 model-bakery
 mypy
 types-dataclasses

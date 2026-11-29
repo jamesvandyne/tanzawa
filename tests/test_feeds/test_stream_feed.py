@@ -2,6 +2,7 @@ import pytest
 import time_machine
 from django.urls import reverse
 from model_bakery import baker
+from pytest_lazy_fixtures import lf
 
 from core.constants import Visibility
 from data.indieweb.constants import MPostKinds
@@ -54,25 +55,25 @@ class TestStreamFeedView:
     @pytest.mark.parametrize(
         "visibility,publish_status,should_show,login_user",
         [
-            (Visibility.PUBLIC, pytest.lazy_fixture("published_status"), True, None),
-            (Visibility.PRIVATE, pytest.lazy_fixture("published_status"), False, None),
-            (Visibility.UNLISTED, pytest.lazy_fixture("published_status"), False, None),
-            (Visibility.PUBLIC, pytest.lazy_fixture("published_status"), True, pytest.lazy_fixture("author")),
-            (Visibility.PRIVATE, pytest.lazy_fixture("published_status"), True, pytest.lazy_fixture("author")),
-            (Visibility.UNLISTED, pytest.lazy_fixture("published_status"), False, pytest.lazy_fixture("author")),
-            (Visibility.PUBLIC, pytest.lazy_fixture("published_status"), True, pytest.lazy_fixture("another_user")),
-            (Visibility.PRIVATE, pytest.lazy_fixture("published_status"), False, pytest.lazy_fixture("another_user")),
-            (Visibility.UNLISTED, pytest.lazy_fixture("published_status"), False, pytest.lazy_fixture("another_user")),
+            (Visibility.PUBLIC, lf("published_status"), True, None),
+            (Visibility.PRIVATE, lf("published_status"), False, None),
+            (Visibility.UNLISTED, lf("published_status"), False, None),
+            (Visibility.PUBLIC, lf("published_status"), True, lf("author")),
+            (Visibility.PRIVATE, lf("published_status"), True, lf("author")),
+            (Visibility.UNLISTED, lf("published_status"), False, lf("author")),
+            (Visibility.PUBLIC, lf("published_status"), True, lf("another_user")),
+            (Visibility.PRIVATE, lf("published_status"), False, lf("another_user")),
+            (Visibility.UNLISTED, lf("published_status"), False, lf("another_user")),
             # Draft Status
-            (Visibility.PUBLIC, pytest.lazy_fixture("draft_status"), False, None),
-            (Visibility.PRIVATE, pytest.lazy_fixture("draft_status"), False, None),
-            (Visibility.UNLISTED, pytest.lazy_fixture("draft_status"), False, None),
-            (Visibility.PUBLIC, pytest.lazy_fixture("draft_status"), False, pytest.lazy_fixture("author")),
-            (Visibility.PRIVATE, pytest.lazy_fixture("draft_status"), False, pytest.lazy_fixture("author")),
-            (Visibility.UNLISTED, pytest.lazy_fixture("draft_status"), False, pytest.lazy_fixture("author")),
-            (Visibility.PUBLIC, pytest.lazy_fixture("draft_status"), False, pytest.lazy_fixture("another_user")),
-            (Visibility.PRIVATE, pytest.lazy_fixture("draft_status"), False, pytest.lazy_fixture("another_user")),
-            (Visibility.UNLISTED, pytest.lazy_fixture("draft_status"), False, pytest.lazy_fixture("another_user")),
+            (Visibility.PUBLIC, lf("draft_status"), False, None),
+            (Visibility.PRIVATE, lf("draft_status"), False, None),
+            (Visibility.UNLISTED, lf("draft_status"), False, None),
+            (Visibility.PUBLIC, lf("draft_status"), False, lf("author")),
+            (Visibility.PRIVATE, lf("draft_status"), False, lf("author")),
+            (Visibility.UNLISTED, lf("draft_status"), False, lf("author")),
+            (Visibility.PUBLIC, lf("draft_status"), False, lf("another_user")),
+            (Visibility.PRIVATE, lf("draft_status"), False, lf("another_user")),
+            (Visibility.UNLISTED, lf("draft_status"), False, lf("another_user")),
         ],
     )
     def test_respects_visibility(

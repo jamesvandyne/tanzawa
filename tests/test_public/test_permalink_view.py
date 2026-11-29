@@ -3,6 +3,7 @@ import pytest
 import time_machine
 from django.contrib.gis.geos import Point
 from model_bakery import baker
+from pytest_lazy_fixtures import lf
 
 from core.constants import Visibility
 from data.indieweb.constants import MPostKinds
@@ -335,12 +336,12 @@ class TestPermalinkView:
             (Visibility.PUBLIC, 200, None),
             (Visibility.PRIVATE, 404, None),
             (Visibility.UNLISTED, 200, None),
-            (Visibility.PUBLIC, 200, pytest.lazy_fixture("author")),
-            (Visibility.PRIVATE, 200, pytest.lazy_fixture("author")),
-            (Visibility.UNLISTED, 200, pytest.lazy_fixture("author")),
-            (Visibility.PUBLIC, 200, pytest.lazy_fixture("another_user")),
-            (Visibility.PRIVATE, 404, pytest.lazy_fixture("another_user")),
-            (Visibility.UNLISTED, 200, pytest.lazy_fixture("another_user")),
+            (Visibility.PUBLIC, 200, lf("author")),
+            (Visibility.PRIVATE, 200, lf("author")),
+            (Visibility.UNLISTED, 200, lf("author")),
+            (Visibility.PUBLIC, 200, lf("another_user")),
+            (Visibility.PRIVATE, 404, lf("another_user")),
+            (Visibility.UNLISTED, 200, lf("another_user")),
         ],
     )
     def test_respects_visibility(
