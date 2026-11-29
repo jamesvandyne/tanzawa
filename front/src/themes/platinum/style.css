@@ -1,17 +1,79 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+/*
+  The main stylesheet already generates every utility class (it scans all templates).
+  This theme loads after it, so if its own copies of those utilities shared the
+  `utilities` layer they'd win on source order: e.g. `grid-cols-3` here beat the main
+  sheet's `md:grid-cols-8`, breaking responsive layouts like /runs/.
+  Put the theme's generated utilities in a sub-layer instead. Rules placed directly in
+  `utilities` (the main sheet's, and this theme's custom rules below) outrank it, while
+  theme colors still apply via the @theme variables this file overrides.
+*/
+@layer theme, base, components, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/preflight.css' layer(base);
+@import 'tailwindcss/utilities.css' layer(utilities.platinum) source(none);
 
+@source '../../../../apps/templates/base_public.html';
+@source '../../../../apps/templates/registration/login.html';
+@source '../../../../apps/templates/public/**/*.html';
+@source '../../public_controllers/*.js';
 
+@theme {
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-black: #000000;
+  --color-transparent: transparent;
+  --color-current: currentColor;
 
-.selected {
-  @apply border-r-4  border-secondary;
+  --color-primary: #dddddd;
+  --color-primary-600: #cccccc;
+  --color-primary-800: #bfbfbf;
+
+  --color-secondary: #999cfc;
+  --color-secondary-600: #97948f; /* bianca-800 */
+  --color-secondary-800: #7476d6;
+  --color-secondary-900: #1a1c64;
+
+  --spacing-99: 45rem;
 }
 
-.primary-button {
-    @apply rounded bg-primary-600 border-primary-800 px-3 py-1 border;
+/* Keep the browser's default form-control backgrounds and option padding (see front/css/style.css). */
+@layer base {
+  input:where(:not([type=button], [type=reset], [type=submit])),
+  textarea,
+  select {
+    background-color: revert;
+  }
+
+  option {
+    padding: revert;
+  }
 }
 
-main.content blockquote {
-    @apply border-l-2 border-secondary mb-4 pl-2 max-w-prose;
+/*
+  Custom rules live in the utilities layer, after Tailwind's own utilities.
+  Un-layered CSS would beat every layered rule (including the main stylesheet's),
+  so this keeps the Tailwind v3 behavior: this theme loads after the main
+  stylesheet, so it wins ties, and normal specificity applies.
+*/
+@layer utilities {
+    .selected {
+      @apply border-r-4  border-secondary;
+    }
+
+    .primary-button {
+        @apply rounded-sm bg-primary-600 border-primary-800 px-3 py-1 border;
+    }
+
+    main.content blockquote {
+        @apply border-l-2 border-secondary mb-4 pl-2 max-w-prose;
+    }
+
+    /*
+      The main stylesheet's custom `.trix-content { bg-white }` sits directly in `utilities`,
+      so it beats the generated `bg-primary` in `utilities.platinum`. Re-declare it here so
+      `bg-primary` boxes (e.g. the home page statuses) stay grey.
+    */
+    .bg-primary {
+        background-color: var(--color-primary);
+    }
 }

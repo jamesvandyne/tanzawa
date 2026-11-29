@@ -1,20 +1,15 @@
 import pytest
-import time_machine
 from django.urls import reverse
 from model_bakery import baker
-from pytest_lazy_fixtures import lf
+from pytest_lazy_fixtures import lf as lazy_fixture
 
 from core.constants import Visibility
 from data.indieweb.constants import MPostKinds
 
 
 @pytest.mark.django_db
+@pytest.mark.time_machine("2020-09-28 12:59:30")
 class TestAuthorView:
-    @pytest.fixture(autouse=True)
-    def _travel(self):
-        with time_machine.travel("2020-09-28 12:59:30+00:00", tick=False):
-            yield
-
     @pytest.fixture
     def target_url(self, author):
         return reverse("public:author", args=[author.username])
@@ -57,12 +52,12 @@ class TestAuthorView:
             (Visibility.PUBLIC, True, None),
             (Visibility.PRIVATE, False, None),
             (Visibility.UNLISTED, False, None),
-            (Visibility.PUBLIC, True, lf("author")),
-            (Visibility.PRIVATE, True, lf("author")),
-            (Visibility.UNLISTED, False, lf("author")),
-            (Visibility.PUBLIC, True, lf("another_user")),
-            (Visibility.PRIVATE, False, lf("another_user")),
-            (Visibility.UNLISTED, False, lf("another_user")),
+            (Visibility.PUBLIC, True, lazy_fixture("author")),
+            (Visibility.PRIVATE, True, lazy_fixture("author")),
+            (Visibility.UNLISTED, False, lazy_fixture("author")),
+            (Visibility.PUBLIC, True, lazy_fixture("another_user")),
+            (Visibility.PRIVATE, False, lazy_fixture("another_user")),
+            (Visibility.UNLISTED, False, lazy_fixture("another_user")),
         ],
     )
     def test_respects_visibility(

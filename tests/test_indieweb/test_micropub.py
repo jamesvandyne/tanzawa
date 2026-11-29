@@ -2,7 +2,6 @@ from typing import Any
 from unittest.mock import Mock
 
 import pytest
-import time_machine
 
 from core.constants import Visibility
 from data.entry.models import TBookmark, TCheckin, TEntry, TLocation, TReply
@@ -88,7 +87,7 @@ class TestMicropub:
         assert response.status_code == 400
         assert response.json() == {"message": "Scope permission denied"}
 
-    @time_machine.travel("2021-02-13 12:30:59+00:00", tick=False)
+    @pytest.mark.time_machine("2021-02-13 12:30:59")
     def test_handles_embeded_base64_images(
         self,
         target,

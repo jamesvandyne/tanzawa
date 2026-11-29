@@ -1,5 +1,5 @@
 import logging
-import urllib
+import urllib.parse
 
 import mf2py
 import ronkyuu

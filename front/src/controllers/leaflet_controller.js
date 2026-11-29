@@ -1,4 +1,4 @@
-import { Controller } from "stimulus"
+import { Controller } from "@hotwired/stimulus"
 import L from 'leaflet';
 import { GeoSearchControl, OpenStreetMapProvider } from 'leaflet-geosearch';
 
@@ -23,7 +23,7 @@ export default class extends Controller {
         const defaultLat = this.mapTarget.dataset.defaultLat;
         const defaultLon = this.mapTarget.dataset.defaultLon;
         const defaultZoom = this.mapTarget.dataset.defaultZoom;
-        const osm = L.tileLayer('https://{s}.tile.osm.org/{z}/{x}/{y}.png', {minZoom: 0, maxZoom: 18});
+        const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {minZoom: 0, maxZoom: 18, attribution: '&copy; OpenStreetMap contributors', referrerPolicy: 'strict-origin-when-cross-origin'});
         this.provider = new OpenStreetMapProvider({
             params: {
                 addressdetails: 1
@@ -92,16 +92,9 @@ export default class extends Controller {
     }
 
 
-    async reverse(latlng)  {
-        const url = this.provider.endpoint({
-          query: {lat: latlng.lat, lon: latlng.lng},
-          type: 1,
-        });
-
-        const request = await fetch(url);
-        const json = await request.json();
-        return this.provider.parse({ data: json });
-  }
+    reverse(latlng) {
+        return this.provider.reverse({ lat: latlng.lat, lng: latlng.lng });
+    }
 
     serializePoint(latlng) {
         this.serializeTarget.value = JSON.stringify({

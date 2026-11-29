@@ -13,7 +13,7 @@ The simplest way to run Tanzawa locally is in a Docker container.
 
 Running Tanzawa outside of Docker requires the following:
 
-* Python 3.10 or higher
+* Python 3.15 or higher
 * Spatalite (Geo-enabled SQLite)
 
 Please refer to the [GeoDjango installation documentation](https://docs.djangoproject.com/en/3.2/ref/contrib/gis/install/) for setting up the appropriate environment.

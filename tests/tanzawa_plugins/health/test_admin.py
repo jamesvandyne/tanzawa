@@ -35,3 +35,12 @@ class TestHealth:
         assert models.Mood.objects.count() == 1
         mood = models.Mood.objects.first()
         assert mood.measurement == constants.MoodChoices.POSITIVE
+
+    def test_health_page_renders_without_data(self, client, factory):
+        client.force_login(factory.User())
+
+        response = client.get(reverse("plugin_health_admin:health"))
+
+        assert response.status_code == 200
+        assert response.context["weight"] is None
+        assert response.context["mood"] is None

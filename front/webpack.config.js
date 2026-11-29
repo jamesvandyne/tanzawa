@@ -1,5 +1,6 @@
 const path = require('path');
-const MiniCssExtractPlugin = require('mini-css-extract-plugin');
+
+// CSS is built by the Tailwind CLI (see the build:css / build:theme scripts).
 
 const adminConfig = {
   entry: ['./src/application.js', 'form-request-submit-polyfill'],
@@ -23,37 +24,4 @@ const publicConfig = {
   }
 };
 
-
-const tailwindConfig = {
-  entry: "./css/index.js",
-  output: {
-    path: path.resolve(__dirname, "../static/tailwind/"),
-  },
-  plugins: [
-    new MiniCssExtractPlugin({
-      filename: "style.css"
-    }),
-  ],
-  module: {
-    rules: [
-      {
-        test: /\.css$/,
-        use: [
-          MiniCssExtractPlugin.loader,
-          { loader: "css-loader", options: { importLoaders: 1 } },
-          "postcss-loader",
-        ],
-      },
-    ],
-  },
-  // Optional for webpack-dev-server
-  devServer: {
-    watchContentBase: true,
-    contentBase: path.resolve(__dirname, "dist"),
-    open: true,
-  },
-};
-
-
-
-module.exports = [adminConfig, publicConfig, tailwindConfig];
+module.exports = [adminConfig, publicConfig];

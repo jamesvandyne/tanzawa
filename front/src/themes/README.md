@@ -11,16 +11,15 @@ themes
     ├── static
     │   └── platinum
     │       └── style.css  # distribution
-    ├── style.css  # source
-    ├── tailwind.config.js
+    └── style.css  # source (Tailwind v4: theme colors live in its @theme block)
 ```
 
 The main stylesheet must be called `style.css`.
 
 ### Compiling Styles
 
-Use tailwind-cli to compile css assets.
+Theme styles are built with the Tailwind CLI. The platinum theme is built as part of `npm run build` (see the `build:theme` script in `front/package.json`). To build a theme by hand, run from `front/`:
 
 ```
-$ npx tailwindcss -i ./style.css -o ./static/platinum/style.css 
+$ npx tailwindcss -i src/themes/platinum/style.css -o src/themes/platinum/static/platinum/style.css --minify
 ```

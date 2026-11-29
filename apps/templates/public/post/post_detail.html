@@ -6,7 +6,6 @@
 {% block main %}
     {% include detail_template with detail=True %}
     {% if webmentions_count %}
-        {# When turbo is working make webmentions load lazily #}
         <details id="interactions" class="mt-2"{% if open_interactions %} open{% endif %}>
             <summary>
                 Interactions

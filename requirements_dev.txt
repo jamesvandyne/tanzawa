@@ -4,7 +4,7 @@ tox
 pytest
 pytest-django
 pytest-cov
-time-machine
+time_machine
 pytest-lazy-fixtures
 model-bakery
 mypy

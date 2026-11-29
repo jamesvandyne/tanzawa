@@ -52,7 +52,7 @@ def convert_image_format(
     return upload_file, new_image.width, new_image.height
 
 
-def _get_image(t_file: file_models.TFile) -> Image:
+def _get_image(t_file: file_models.TFile) -> Image.Image:
     if t_file.mime_type == "application/pdf":
         return Image.open(_get_first_page_of_pdf_as_png(t_file))
     else:
@@ -68,7 +68,9 @@ def get_maybe_resized_size(t_file: file_models.TFile, longest_edge: int | None =
     return width, height
 
 
-def _get_maybe_resized_image_and_size(image: Image, longest_edge: int | None = None) -> tuple[Image, int, int]:
+def _get_maybe_resized_image_and_size(
+    image: Image.Image, longest_edge: int | None = None
+) -> tuple[Image.Image, int, int]:
     if longest_edge:
         image = _get_thumbnail(image, longest_edge)
     elif image.width >= 1200 or image.height >= 1200:
@@ -90,14 +92,14 @@ def _get_first_page_of_pdf_as_png(t_file: file_models.TFile) -> io.BytesIO:
             raise ValueError("No pages in the PDF")
 
 
-def _get_thumbnail(image: Image, longest_edge: int) -> Image:
+def _get_thumbnail(image: Image.Image, longest_edge: int) -> Image.Image:
     image = image.copy()
     # thumbnail resizes in place. resize returns a new image instance
     image.thumbnail((longest_edge, longest_edge))
     return image
 
 
-def _change_image_format(image: Image, format: str) -> io.BytesIO:
+def _change_image_format(image: Image.Image, format: str) -> io.BytesIO:
     new_image_data = io.BytesIO()
 
     if format == "jpg":
@@ -108,10 +110,10 @@ def _change_image_format(image: Image, format: str) -> io.BytesIO:
     return new_image_data
 
 
-def _get_rotated_image(image: Image) -> Image:
+def _get_rotated_image(image: Image.Image) -> Image.Image:
     orientation = 274
     try:
-        exif = image._getexif()
+        exif = image._getexif()  # type: ignore[attr-defined]
     except (AttributeError, KeyError):
         # There is AttributeError: _getexif sometimes.
         pass
@@ -125,10 +127,10 @@ def _get_rotated_image(image: Image) -> Image:
 
 
 def _maybe_rotate_image(
-    image: Image,
+    image: Image.Image,
     exif: dict,
     orientation: int,
-) -> Image:
+) -> Image.Image:
     exif = dict(exif.items())
     if exif[orientation] == 3:
         image = image.rotate(180, expand=True)

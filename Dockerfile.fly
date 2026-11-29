@@ -1,27 +1,41 @@
-FROM python:3.11
+# --- Frontend build ---------------------------------------------------------
+# Node is only needed to build the JS/CSS bundles, so it stays in this stage
+# and never reaches the final image.
+FROM node:24-trixie-slim AS frontend
+
+WORKDIR /app/front
+
+# Install dependencies first so this layer is cached until the lockfile changes
+COPY front/package.json front/package-lock.json ./
+RUN npm ci
+
+COPY front ./
+# Tailwind scans the Django templates and forms for class names
+COPY apps /app/apps/
+# The build writes its output into ../static (and the themes' static folders)
+COPY static /app/static/
+RUN npm run build
+
+
+# --- App ----------------------------------------------------------------------
+FROM python:3.15.2
 
 WORKDIR /app
 
-COPY requirements.txt requirements_dev.txt requirements.lock /app/
-COPY apps /app/apps/
-COPY front /app/front/
-COPY static /app/static/
-
-
 # Install Python dependencies
+COPY requirements.txt requirements_dev.txt requirements.lock /app/
 RUN \
   apt-get update && apt-get upgrade -y && \
   apt-get install -y spatialite-bin libsqlite3-mod-spatialite \
-     binutils libproj-dev gdal-bin nodejs npm && \
+     binutils libproj-dev gdal-bin && \
   pip install -U pip && pip install uwsgi && \
   pip install -r /app/requirements_dev.txt && \
   rm -rf /var/lib/apt/lists/*
 
-# Build Frontend
-RUN \
-  cd /app/front/ && \
-  npm install && \
-  npm run build
+COPY apps /app/apps/
+# Built assets from the frontend stage
+COPY --from=frontend /app/static /app/static/
+COPY --from=frontend /app/front/src/themes /app/front/src/themes/
 
 
 ENV STATIC_ROOT "/app/staticfiles"
