@@ -1,12 +1,8 @@
-import datetime
-
-from django.db.models import Sum
 from django.utils.safestring import mark_safe
 from rest_framework import serializers
 
 import tanzawa_plugin.exercise.domain.exercise.operations
-from tanzawa_plugin.exercise.data.exercise import constants, models
-from tanzawa_plugin.exercise.domain.exercise import queries
+from tanzawa_plugin.exercise.data.exercise import models
 
 
 class _RunsTopActivity(serializers.Serializer):
@@ -17,9 +13,11 @@ class _RunsTopActivity(serializers.Serializer):
 
 
 class RunsTop(serializers.Serializer):
-    start_at: datetime.datetime
-    end_at: datetime.datetime
-    activity_types = [constants.ActivityTypeChoices.run]
+    """
+    Summarize one year of runs.
+
+    Activities are passed in already fetched so that rendering doesn't issue duplicate queries per year.
+    """
 
     year = serializers.SerializerMethodField()
     number_of_runs = serializers.SerializerMethodField()
@@ -27,28 +25,23 @@ class RunsTop(serializers.Serializer):
     total_time = serializers.SerializerMethodField()
     activities = serializers.SerializerMethodField()
 
-    def __init__(self, *args, start_at: datetime.datetime, end_at: datetime.datetime, **kwargs) -> None:
+    def __init__(self, *args, year: int, activities: list[models.Activity], **kwargs) -> None:
         super().__init__(*args, **kwargs)
-        self.start_at = start_at
-        self.end_at = end_at
-        self._activities = (
-            queries.get_activties(self.start_at, self.end_at, self.activity_types)
-            .select_related("map")
-            .order_by("-started_at")
-        )
-        self._year_stats = self._activities.aggregate(total_distance=Sum("distance"), total_time=Sum("elapsed_time"))
+        self._year = year
+        self._activities = activities
 
     def get_year(self, obj) -> int:
-        return self.start_at.year
+        return self._year
 
     def get_number_of_runs(self, obj) -> int:
         return len(self._activities)
 
     def get_total_kms(self, obj) -> float:
-        return (self._year_stats["total_distance"] or 0) / 1000
+        return sum(a.distance or 0 for a in self._activities) / 1000
 
     def get_total_time(self, obj) -> float:
-        return ((self._year_stats["total_time"] or 0) / 60) / 60
+        """Total elapsed time in hours (elapsed_time is stored in seconds)."""
+        return sum(a.elapsed_time or 0 for a in self._activities) / 60 / 60
 
     def get_activities(self, obj) -> _RunsTopActivity:
         return _RunsTopActivity(instance=self._activities, many=True).data

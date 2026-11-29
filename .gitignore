@@ -37,3 +37,6 @@ logs
 node_modules/
 
 fly.toml
+# Uploaded media, Claude Code state
+micropub_media/
+.claude/
