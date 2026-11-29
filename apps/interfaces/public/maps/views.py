@@ -13,6 +13,11 @@ from domain.posts import queries as post_queries
 _LEAP_YEAR = 2000
 
 
+def maps_index(request):
+    context = {"today": timezone.localdate(), "selected": ["maps"], "title": "Maps"}
+    return render(request, "public/maps/index.html", context=context)
+
+
 def cluster_map(request):
     posts = TPost.objects.visible_for_user(request.user.id).filter(
         m_post_status__key=MPostStatuses.published, m_post_kind__key=MPostKinds.checkin
