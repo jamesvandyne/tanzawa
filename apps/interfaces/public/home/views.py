@@ -94,6 +94,7 @@ class HomeView(TemplateView):
                     ),
                 },
                 "photo_gallery": file_queries.get_public_photos(limit=10),
+                "on_this_day": post_queries.get_on_this_day_highlights(self.request.user, today=timezone.localdate()),
                 "webmentions": approved_webmentions()[:10],
             }
         )

@@ -2,6 +2,7 @@ import datetime
 
 from django.contrib.auth import models as auth_models
 from django.db.models import QuerySet
+from django.utils import timezone
 
 from core.constants import Visibility
 from data.indieweb.constants import MPostKinds, MPostStatuses
@@ -90,3 +91,15 @@ def get_checkins_on_day(
         "ref_t_entry__t_checkin",
         "ref_t_entry__t_location",
     ).order_by("dt_published")
+
+
+def get_on_this_day_highlights(
+    user: auth_models.User | auth_models.AnonymousUser | None, today: datetime.date, limit: int = 3
+) -> list[post_models.TPost]:
+    """
+    Get the first checkin from each past year on today's month/day, newest year first.
+    """
+    first_per_year: dict[int, post_models.TPost] = {}
+    for t_post in get_checkins_on_day(user, month=today.month, day=today.day).filter(dt_published__year__lt=today.year):
+        first_per_year.setdefault(timezone.localtime(t_post.dt_published).year, t_post)
+    return [first_per_year[year] for year in sorted(first_per_year, reverse=True)[:limit]]
