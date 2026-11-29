@@ -1,3 +1,4 @@
+import collections
 import datetime
 
 from django import http
@@ -10,6 +11,7 @@ from meta.views import Meta
 import tanzawa_plugin.exercise.domain.exercise.operations
 from tanzawa_plugin.exercise.data.exercise import constants
 from tanzawa_plugin.exercise.data.exercise import models as exercise_models
+from tanzawa_plugin.exercise.domain.exercise import queries
 
 from . import serializers
 
@@ -23,15 +25,22 @@ class RunsTop(generic.TemplateView):
         self.start_year = 2011
 
     def get_context_data(self, **kwargs) -> dict:
+        current_year = timezone.now().date().year
+        start_at = timezone.make_aware(datetime.datetime(year=self.start_year, month=1, day=1))
+        end_at = timezone.make_aware(
+            datetime.datetime(year=current_year, month=12, day=31, hour=23, minute=59, second=59)
+        )
+        # Fetch every run in one query and group by (local) year in Python, rather than
+        # querying once per year. We render every activity anyway, so this loads nothing extra.
+        activities_by_year: dict[int, list[exercise_models.Activity]] = collections.defaultdict(list)
+        for activity in (
+            queries.get_activties(start_at, end_at, self.activity_types).select_related("map").order_by("-started_at")
+        ):
+            activities_by_year[timezone.localtime(activity.started_at).year].append(activity)
+
         object_list = []
-        for year in range(timezone.now().date().year, self.start_year - 1, -1):
-            start_at = timezone.make_aware(datetime.datetime(year=year, month=1, day=1))
-            end_at = timezone.make_aware(datetime.datetime(year=year, month=12, day=31, hour=23, minute=59, second=59))
-            serializer = serializers.RunsTop(
-                data={},
-                start_at=start_at,
-                end_at=end_at,
-            )
+        for year in range(current_year, self.start_year - 1, -1):
+            serializer = serializers.RunsTop(data={}, year=year, activities=activities_by_year[year])
             serializer.is_valid(raise_exception=True)
             object_list.append(serializer.data)
 
