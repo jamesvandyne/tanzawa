@@ -21,6 +21,8 @@ from sentry_sdk.integrations.django import DjangoIntegration
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
+# The repository root (the parent of apps/).
+PROJECT_ROOT = BASE_DIR.parent
 
 
 env.read_envfile(path=os.environ.get("ENV_FILE"))
@@ -203,7 +205,7 @@ THEME_STATICFILE_DIRS = [path for path in THEMES_ROOT.glob("**/static") if path.
 STATICFILES_DIRS = [BASE_DIR / "../static/", *THEME_STATICFILE_DIRS]
 
 STATIC_ROOT = Path(env.str("STATIC_ROOT", default="./staticfiles/"))
-MEDIA_ROOT = Path(env.str("MEDIA_ROOT", default="./micropub_media/"))
+MEDIA_ROOT = PROJECT_ROOT / env.str("MEDIA_ROOT", default="micropub_media/")
 
 
 REST_FRAMEWORK = {
