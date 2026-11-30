@@ -60,6 +60,17 @@ def _visible_posts_with_photo_location(
     )
 
 
+def get_latest_photo_city(user: auth_models.User | auth_models.AnonymousUser | None) -> str:
+    """
+    Return the city of the newest photo on the photo map, or the closest wider area if it has no city.
+    """
+    t_post = _visible_posts_with_photo_location(user).first()
+    if t_post is None:
+        return ""
+    t_location = t_post.ref_t_entry.t_location
+    return t_location.locality or t_location.region or t_location.country_name
+
+
 def get_photos_with_location(user: auth_models.User | auth_models.AnonymousUser | None) -> list[PhotoPin]:
     """
     Return photos from posts the user may see that have a location, newest post first.

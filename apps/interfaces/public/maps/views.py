@@ -18,6 +18,7 @@ def maps_index(request):
     context = {
         "today": timezone.localdate(),
         "stats": post_queries.get_checkin_stats(request.user),
+        "latest_photo_city": file_queries.get_latest_photo_city(request.user),
         "selected": ["maps"],
         "title": "Maps",
     }

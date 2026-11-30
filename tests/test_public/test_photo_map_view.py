@@ -91,6 +91,55 @@ class TestGetPhotosWithLocation:
 
 
 @pytest.mark.django_db
+class TestLatestPhotoCity:
+    def _photo_in(self, locality: str, year: int, visibility=Visibility.PUBLIC, **location):
+        post = _checkin("Cafe", year=year, visibility=visibility)
+        t_location = post.ref_t_entry.t_location
+        for field, value in {"locality": locality, **location}.items():
+            setattr(t_location, field, value)
+        t_location.save()
+        _photo(post)
+        return post
+
+    def test_city_of_newest_photo(self):
+        self._photo_in("Yokohama", 2020)
+        self._photo_in("Kamakura", 2023)
+        self._photo_in("Hadano", 2021)
+        _checkin("No photo", year=2024)
+
+        assert file_queries.get_latest_photo_city(None) == "Kamakura"
+
+    def test_falls_back_to_wider_area(self):
+        self._photo_in("", 2022, region="Kanagawa", country_name="Japan")
+        assert file_queries.get_latest_photo_city(None) == "Kanagawa"
+
+        self._photo_in("", 2023, region="", country_name="Japan")
+        assert file_queries.get_latest_photo_city(None) == "Japan"
+
+    @pytest.mark.parametrize("visibility", [Visibility.UNLISTED, Visibility.PRIVATE])
+    def test_hidden_posts_do_not_reveal_city(self, visibility):
+        self._photo_in("Yokohama", 2020)
+        hidden = self._photo_in("Secret City", 2023, visibility=visibility)
+
+        assert file_queries.get_latest_photo_city(None) == "Yokohama"
+        assert file_queries.get_latest_photo_city(hidden.p_author) == "Secret City"
+
+    def test_no_photos(self):
+        assert file_queries.get_latest_photo_city(None) == ""
+
+    def test_shown_on_maps_index(self, client):
+        self._photo_in("Kamakura", 2023)
+
+        content = client.get(reverse("public:maps")).content.decode()
+
+        assert "Last photo: Kamakura" in content
+        assert "A map of my photos." in content
+
+    def test_line_hidden_on_maps_index_without_photos(self, client):
+        assert "Last photo" not in client.get(reverse("public:maps")).content.decode()
+
+
+@pytest.mark.django_db
 class TestPhotoMapView:
     def test_renders_photos(self, client):
         post = _checkin("Ramen & Co")
@@ -109,3 +158,6 @@ class TestPhotoMapView:
 
         assert response.status_code == 200
         assert "No photos with a location yet" in response.content.decode()
+
+    def test_linked_from_maps_index(self, client):
+        assert reverse("public:photo_map") in client.get(reverse("public:maps")).content.decode()
