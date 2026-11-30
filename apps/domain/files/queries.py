@@ -1,11 +1,14 @@
 from dataclasses import dataclass
 
-from django.db.models import OuterRef, Q, QuerySet, Subquery
+from django.contrib.auth import models as auth_models
+from django.contrib.gis.geos import Point
+from django.db.models import OuterRef, Prefetch, Q, QuerySet, Subquery
 from PIL import Image, UnidentifiedImageError
 
 from core.constants import Visibility
 from data.files import constants as file_constants
 from data.files import models as file_models
+from data.indieweb.constants import MPostStatuses
 from data.post import models as post_models
 
 
@@ -23,6 +26,64 @@ def get_public_photos(limit: int = 10) -> QuerySet[file_models.TFile]:
         .order_by("-latest_published", "-pk")
     )
     return qs[:limit]
+
+
+@dataclass(frozen=True)
+class PhotoPin:
+    t_file: file_models.TFile
+    t_post: post_models.TPost
+    point: Point
+
+    @property
+    def caption(self) -> str:
+        t_entry = self.t_post.ref_t_entry
+        t_checkin = getattr(t_entry, "t_checkin", None)
+        return (t_checkin.name if t_checkin else "") or t_entry.p_name or t_entry.t_location.summary
+
+
+def _visible_posts_with_photo_location(
+    user: auth_models.User | auth_models.AnonymousUser | None,
+) -> QuerySet[post_models.TPost]:
+    """
+    Published posts with a photo and a location that the user may see, newest first.
+    """
+    user_id = user.id if user and user.is_authenticated else None
+    posts = post_models.TPost.objects.visible_for_user(user_id=user_id).filter(
+        m_post_status__key=MPostStatuses.published,
+        ref_t_entry__t_location__isnull=False,
+        files__mime_type__startswith="image",
+    )
+    if not user_id:
+        posts = posts.exclude(visibility=Visibility.UNLISTED)
+    return (
+        posts.distinct().select_related("ref_t_entry__t_location", "ref_t_entry__t_checkin").order_by("-dt_published")
+    )
+
+
+def get_photos_with_location(user: auth_models.User | auth_models.AnonymousUser | None) -> list[PhotoPin]:
+    """
+    Return photos from posts the user may see that have a location, newest post first.
+
+    A photo is placed at its post's location, which is already public. The photo's own
+    EXIF GPS (TFile.point) is deliberately not used: it is stripped from served files.
+    A photo attached to several posts appears once, at its newest post.
+    """
+    posts = _visible_posts_with_photo_location(user).prefetch_related(
+        Prefetch(
+            "files",
+            queryset=file_models.TFile.objects.filter(mime_type__startswith="image").order_by("tfilepost__id"),
+        )
+    )
+
+    seen: set[int] = set()
+    pins = []
+    for t_post in posts:
+        for t_file in t_post.files.all():
+            if t_file.pk in seen:
+                continue
+            seen.add(t_file.pk)
+            pins.append(PhotoPin(t_file=t_file, t_post=t_post, point=t_post.ref_t_entry.t_location.point))
+    return pins
 
 
 def get_representative_image(post: post_models.TPost) -> file_models.TFile | None:
