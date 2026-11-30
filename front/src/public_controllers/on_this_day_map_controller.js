@@ -28,8 +28,11 @@ export default class extends Controller {
 
         const map = L.map(this.mapTarget.id, { zoomSnap: 0.1 });
         this.map = map;
-        L.tileLayer('https://{s}.tile.osm.org/{z}/{x}/{y}.png', {
+        // The site sends Referrer-Policy: same-origin, which strips the Referer that
+        // OSM's tile usage policy requires, so opt the tile requests back in.
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
             attribution: '&copy; OpenStreetMap contributors',
+            referrerPolicy: 'strict-origin-when-cross-origin',
         }).addTo(map);
 
         const bounds = new L.LatLngBounds();
