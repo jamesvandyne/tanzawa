@@ -7,6 +7,7 @@ from django.utils import timezone
 from core.constants import Visibility
 from data.indieweb.constants import MPostKinds, MPostStatuses
 from data.post.models import TPost
+from domain.files import queries as file_queries
 from domain.posts import queries as post_queries
 
 # Any leap year works; it lets Feb 29 be a valid "on this day" date.
@@ -17,6 +18,7 @@ def maps_index(request):
     context = {
         "today": timezone.localdate(),
         "stats": post_queries.get_checkin_stats(request.user),
+        "latest_photo_city": file_queries.get_latest_photo_city(request.user),
         "selected": ["maps"],
         "title": "Maps",
     }
@@ -65,3 +67,12 @@ def on_this_day_map(request):
         "title": f"On This Day: {day:%B} {day.day}",
     }
     return render(request, "public/maps/on_this_day.html", context=context)
+
+
+def photo_map(request):
+    context = {
+        "photos": file_queries.get_photos_with_location(request.user),
+        "selected": ["maps"],
+        "title": "Photo Map",
+    }
+    return render(request, "public/maps/photos.html", context=context)

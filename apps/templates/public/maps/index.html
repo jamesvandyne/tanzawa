@@ -19,6 +19,15 @@
                 <p class="mt-2">All of my checkins.</p>
             </a>
         </li>
+        <li>
+            <a href="{% url 'public:photo_map' %}" class="block h-full border-2 border-secondary-600 rounded p-4 hover:border-secondary-700">
+                <h2 class="text-xl">📸 Photo Map</h2>
+                {% if latest_photo_city %}
+                    <p class="help-text">Last photo: {{ latest_photo_city }}</p>
+                {% endif %}
+                <p class="mt-2">A map of my photos.</p>
+            </a>
+        </li>
         {% if stats.checkins %}
         <li>
             <div class="h-full border-2 border-secondary-600 rounded p-4">
