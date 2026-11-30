@@ -1,4 +1,5 @@
 import datetime
+from unittest import mock
 
 import pytest
 from django.urls import reverse
@@ -63,3 +64,25 @@ class TestHomeOnThisDayCard:
         content = client.get(reverse("public:home")).content.decode()
 
         assert "On this day" not in content
+
+    def test_shows_with_solar_generation(self, client, m_post_kinds, settings):
+        settings.SUNBOTTLE_API_URL = "https://solar.example.test/"
+        _checkin("Ramen 2022", datetime.datetime(2022, 11, 30, 12, 0, tzinfo=UTC))
+        generation = {"today_generation": 12, "total_generation": 3456}
+
+        with mock.patch("interfaces.public.home.views.sunbotte_queries.get_generation", return_value=generation):
+            content = client.get(reverse("public:home")).content.decode()
+
+        assert "On this day" in content
+        assert "Solar Generation" in content
+        assert "3,456 kWh total" in content
+
+    def test_solar_generation_without_on_this_day(self, client, m_post_kinds, settings):
+        settings.SUNBOTTLE_API_URL = "https://solar.example.test/"
+        generation = {"today_generation": 12, "total_generation": 3456}
+
+        with mock.patch("interfaces.public.home.views.sunbotte_queries.get_generation", return_value=generation):
+            content = client.get(reverse("public:home")).content.decode()
+
+        assert "On this day" not in content
+        assert "Solar Generation" in content

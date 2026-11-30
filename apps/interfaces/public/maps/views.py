@@ -14,7 +14,12 @@ _LEAP_YEAR = 2000
 
 
 def maps_index(request):
-    context = {"today": timezone.localdate(), "selected": ["maps"], "title": "Maps"}
+    context = {
+        "today": timezone.localdate(),
+        "stats": post_queries.get_checkin_stats(request.user),
+        "selected": ["maps"],
+        "title": "Maps",
+    }
     return render(request, "public/maps/index.html", context=context)
 
 
