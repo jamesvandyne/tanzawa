@@ -6,6 +6,7 @@ from .entry import (
     ReplyEntry,
     StatusEntry,
 )
+from .files import File
 from .plugins import MPlugin
 from .post import (
     DraftNotePost,
