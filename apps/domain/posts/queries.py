@@ -1,7 +1,8 @@
+import dataclasses
 import datetime
 
 from django.contrib.auth import models as auth_models
-from django.db.models import QuerySet
+from django.db.models import Count, Max, Min, Q, QuerySet
 from django.utils import timezone
 
 from core.constants import Visibility
@@ -77,20 +78,54 @@ def get_checkins_on_day(
     Month/day lookups run in the current timezone (settings.TIME_ZONE), so late-night
     checkins land on the local day rather than the UTC one.
     """
+    return (
+        _visible_checkins(user)
+        .filter(dt_published__month=month, dt_published__day=day)
+        .select_related("ref_t_entry__t_checkin", "ref_t_entry__t_location")
+        .order_by("dt_published")
+    )
+
+
+def _visible_checkins(user: auth_models.User | auth_models.AnonymousUser | None) -> QuerySet[post_models.TPost]:
+    """
+    Published checkins with a location that the user may see. Unlisted ones are hidden from anonymous visitors.
+    """
     user_id = user.id if user and user.is_authenticated else None
     posts = post_models.TPost.objects.visible_for_user(user_id=user_id).filter(
         m_post_status__key=MPostStatuses.published,
         m_post_kind__key=MPostKinds.checkin,
-        dt_published__month=month,
-        dt_published__day=day,
         ref_t_entry__t_location__isnull=False,
     )
     if not user_id:
         posts = posts.exclude(visibility=Visibility.UNLISTED)
-    return posts.select_related(
-        "ref_t_entry__t_checkin",
-        "ref_t_entry__t_location",
-    ).order_by("dt_published")
+    return posts
+
+
+@dataclasses.dataclass(frozen=True)
+class CheckinStats:
+    checkins: int
+    places: int
+    countries: int
+    first_checkin_at: datetime.datetime | None
+    last_checkin_at: datetime.datetime | None
+
+
+def get_checkin_stats(user: auth_models.User | auth_models.AnonymousUser | None) -> CheckinStats:
+    """
+    Totals across every checkin the user may see. Places are counted by venue name.
+    """
+    totals = _visible_checkins(user).aggregate(
+        checkins=Count("id"),
+        places=Count("ref_t_entry__t_checkin__name", distinct=True),
+        countries=Count(
+            "ref_t_entry__t_location__country_name",
+            distinct=True,
+            filter=~Q(ref_t_entry__t_location__country_name=""),
+        ),
+        first_checkin_at=Min("dt_published"),
+        last_checkin_at=Max("dt_published"),
+    )
+    return CheckinStats(**totals)
 
 
 def get_on_this_day_highlights(
