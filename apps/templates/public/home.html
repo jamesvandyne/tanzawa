@@ -100,34 +100,33 @@
                 </div>
             </div>
 
-            {% if on_this_day %}
-            <div class="mt-2 md:mt-8">
-                <h1>📅 On this day</h1>
-                <ul>
-                    {% for t_post in on_this_day %}
-                        <li class="truncate text-ellipsis">
-                            <span class="help-text">{{ t_post.dt_published|date:"Y" }}</span>
-                            <a href="{{ t_post.get_absolute_url }}" class="hover:underline">{{ t_post.ref_t_entry.t_checkin.name }}</a>
-                            {% if t_post.ref_t_entry.t_location.locality %}in {{ t_post.ref_t_entry.t_location.locality }}{% endif %}
-                        </li>
-                    {% endfor %}
-                </ul>
-                <a href="{% url 'public:on_this_day_map' %}" class="text-sm underline">See them on the map →</a>
-            </div>
-            {% endif %}
-
-            {% if generation %}
+            {% if on_this_day or generation %}
             <div class="mt-2 md:flex md:mt-8">
-                <div class="md:flex flex-col grow">
-                    <div class="mb-2 md:mb-4">
-                        <h1>☀️ Solar Generation</h1>
-                        <p>The <a href="https://solar.jamesvandyne.com" class="underline">solar panels</a> on my roof have generated:</p>
-                            <ol class="text-sm">
-                                <li>{{ generation.today_generation|intcomma }} kWh today</li>
-                                <li>{{ generation.total_generation|intcomma }} kWh total</li>
-                            </ol>
-                    </div>
+                {% if on_this_day %}
+                <div class="md:flex flex-col grow min-w-0 md:pr-4">
+                    <h1>📅 On this day</h1>
+                    <ul>
+                        {% for t_post in on_this_day %}
+                            <li class="truncate text-ellipsis">
+                                <span class="help-text">{{ t_post.dt_published|date:"Y" }}</span>
+                                <a href="{{ t_post.get_absolute_url }}" class="hover:underline">{{ t_post.ref_t_entry.t_checkin.name }}</a>
+                                {% if t_post.ref_t_entry.t_location.locality %}in {{ t_post.ref_t_entry.t_location.locality }}{% endif %}
+                            </li>
+                        {% endfor %}
+                    </ul>
+                    <a href="{% url 'public:on_this_day_map' %}" class="text-sm underline">See them on the map →</a>
                 </div>
+                {% endif %}
+                {% if generation %}
+                <div class="mt-2 md:mt-0 md:flex flex-col {% if on_this_day %}md:w-80{% else %}grow{% endif %}">
+                    <h1>☀️ Solar Generation</h1>
+                    <p>The <a href="https://solar.jamesvandyne.com" class="underline">solar panels</a> on my roof have generated:</p>
+                    <ol class="text-sm">
+                        <li>{{ generation.today_generation|intcomma }} kWh today</li>
+                        <li>{{ generation.total_generation|intcomma }} kWh total</li>
+                    </ol>
+                </div>
+                {% endif %}
             </div>
             {% endif %}
             {% if webmentions %}
