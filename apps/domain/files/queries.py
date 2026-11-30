@@ -1,24 +1,26 @@
 from dataclasses import dataclass
 
-from django.db.models import Q, QuerySet
+from django.db.models import OuterRef, Q, QuerySet, Subquery
 from PIL import Image, UnidentifiedImageError
 
 from core.constants import Visibility
 from data.files import constants as file_constants
 from data.files import models as file_models
-from data.indieweb.constants import MPostStatuses
 from data.post import models as post_models
 
 
 def get_public_photos(limit: int = 10) -> QuerySet[file_models.TFile]:
     """
-    Return a queryset of public photos.
+    Return a queryset of photos attached to at least one public post, newest post first.
+
+    A photo attached to several public posts appears once, at its newest post.
     """
+    public_posts = post_models.TPost.objects.published().filter(visibility=Visibility.PUBLIC, files=OuterRef("pk"))
     qs = (
         file_models.TFile.objects.filter(mime_type__startswith="image")
-        .filter(posts__m_post_status__key=MPostStatuses.published)
-        .exclude(posts__visibility=Visibility.UNLISTED)
-        .order_by("-posts__dt_published")
+        .annotate(latest_published=Subquery(public_posts.order_by("-dt_published").values("dt_published")[:1]))
+        .filter(latest_published__isnull=False)
+        .order_by("-latest_published", "-pk")
     )
     return qs[:limit]
 
