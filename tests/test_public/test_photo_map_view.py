@@ -2,6 +2,7 @@ import datetime
 
 import pytest
 from django.contrib.gis.geos import Point
+from django.urls import reverse
 
 from core.constants import Visibility
 from domain.files import queries as file_queries
@@ -87,3 +88,24 @@ class TestGetPhotosWithLocation:
         _photo(post)
 
         assert file_queries.get_photos_with_location(post.p_author) == []
+
+
+@pytest.mark.django_db
+class TestPhotoMapView:
+    def test_renders_photos(self, client):
+        post = _checkin("Ramen & Co")
+        photo = _photo(post)
+
+        response = client.get(reverse("public:photo_map"))
+
+        content = response.content.decode()
+        assert response.status_code == 200
+        assert reverse("public:get_media", args=[photo.uuid]) in content
+        assert post.get_absolute_url() in content
+        assert "Ramen &amp; Co" in content
+
+    def test_empty(self, client):
+        response = client.get(reverse("public:photo_map"))
+
+        assert response.status_code == 200
+        assert "No photos with a location yet" in response.content.decode()

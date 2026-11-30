@@ -1,0 +1,26 @@
+{%  extends "base_public.html" %}
+
+{% block breadcrumbs_block %}{% endblock %}
+
+{% block content_wrapper %}
+    <div data-controller="photo-map" class="w-full flex grow-1 relative">
+        <div id="map" class="w-full h-screen" data-photo-map-target="map"></div>
+        {% if not photos %}
+            <p class="absolute top-4 left-1/2 -translate-x-1/2 z-[1000] bg-primary border-2 border-secondary-600 rounded px-4 py-2">
+                No photos with a location yet.
+            </p>
+        {% endif %}
+        <ul class="hidden">
+            {% for photo in photos %}
+            <li data-photo-map-target="photo"
+                data-lat="{{ photo.point.y }}"
+                data-lon="{{ photo.point.x }}"
+                data-thumbnail="{% url 'public:get_media' photo.t_file.uuid %}?s=128&f=image/webp"
+                data-post="{{ photo.t_post.get_absolute_url }}"
+                data-caption="{{ photo.caption }}"
+                data-date="{{ photo.t_post.dt_published|date:'M j, Y' }}"
+            ></li>
+            {% endfor %}
+        </ul>
+    </div>
+{% endblock %}
