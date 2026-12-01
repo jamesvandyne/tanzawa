@@ -32,6 +32,15 @@ class TestReceive:
     def test_endpoint_url(self):
         assert urls.reverse("webmention:receive") == "/webmention/receive"
 
+    def test_accepts_wordpress_path(self, factory, send):
+        t_post = factory.StatusEntry().t_post
+        wordpress_post = factory.WordpressPost(t_post=t_post, path="/2020/01/01/a-post/")
+
+        response = send(f"https://example.com{wordpress_post.path}")
+
+        assert response.status_code == 202
+        assert indieweb_models.TWebmention.objects.get().t_post == t_post
+
     def test_accepts_post_url(self, factory, send):
         t_post = factory.StatusEntry().t_post
 
@@ -45,6 +54,22 @@ class TestReceive:
 
         assert response.status_code == 202
         assert not indieweb_models.TWebmention.objects.exists()
+
+    def test_rejects_unknown_wordpress_path(self, factory, send):
+        factory.WordpressPost(t_post=factory.StatusEntry().t_post, path="/2020/01/01/a-post/")
+
+        response = send("https://example.com/2020/01/01/another-post/")
+
+        assert response.status_code == 400
+        assert not webmention_models.WebMentionResponse.objects.exists()
+
+    def test_rejects_wordpress_path_that_is_not_imported(self, factory, send):
+        wordpress_post = factory.WordpressPost(t_post=None)
+
+        response = send(f"https://example.com{wordpress_post.path}")
+
+        assert response.status_code == 400
+        assert not webmention_models.WebMentionResponse.objects.exists()
 
     def test_updates_existing_webmention(self, factory, send):
         target = f"https://example.com{factory.StatusEntry().t_post.get_absolute_url()}"

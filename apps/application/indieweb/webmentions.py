@@ -43,6 +43,13 @@ def create_moderation_record_for_webmention(webmention: webmention_models.WebMen
         )
 
 
+def has_post_for_url(url: str) -> bool:
+    """
+    Determine if a url refers to a post, including by its path before it was imported from WordPress.
+    """
+    return _determine_post_for_url(url) is not None
+
+
 def _get_post_by_uuid(url: str) -> TPost | None:
     """
     Return a post by extracting a uuid from its url.

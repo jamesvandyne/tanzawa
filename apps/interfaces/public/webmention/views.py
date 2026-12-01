@@ -4,6 +4,8 @@ from django.views.decorators import http as http_decorators
 from webmention import models as webmention_models
 from webmention import resolution
 
+from application.indieweb import webmentions
+
 
 @csrf.csrf_exempt
 @http_decorators.require_POST
@@ -11,15 +13,16 @@ def receive(request: http.HttpRequest) -> http.HttpResponse:
     """
     Receive a webmention.
 
-    Overrides django-webmention's receive view (webmention.views.receive), so we can decide which targets
-    are accepted. core/urls.py serves it in place of django-webmention's urls.
+    Overrides django-webmention's receive view (webmention.views.receive), which rejects the urls of posts
+    imported from WordPress, as those are redirected by the 404 handler and have no route to resolve to.
+    core/urls.py serves it in place of django-webmention's urls.
     """
     source = request.POST.get("source")
     target = request.POST.get("target")
     if source is None or target is None:
         return http.HttpResponseBadRequest("webmention source and/or target not in request")
 
-    if not resolution.url_resolves(target):
+    if not (resolution.url_resolves(target) or webmentions.has_post_for_url(target)):
         return http.HttpResponseBadRequest("Target URL did not resolve to a resource on the server")
 
     try:
