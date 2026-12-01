@@ -21,3 +21,4 @@ from .settings import Settings
 from .streams import Stream
 from .trips import Trip
 from .users import User
+from .wordpress import WordpressPost

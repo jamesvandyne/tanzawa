@@ -47,7 +47,11 @@ def _get_post_by_uuid(url: str) -> TPost | None:
     """
     Return a post by extracting a uuid from its url.
     """
-    uuid = extract_uuid_from_url(url)
+    try:
+        uuid = extract_uuid_from_url(url)
+    except ValueError:
+        return None
+
     try:
         return post_queries.get_t_post_by_uuid(uuid)
     except (exceptions.ValidationError, post_models.TPost.DoesNotExist):
