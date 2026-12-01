@@ -2,6 +2,7 @@ import datetime
 
 import polyline
 from django.db.models import QuerySet, Sum
+from django.utils import timezone
 
 from tanzawa_plugin.exercise.data.exercise import models
 
@@ -65,3 +66,18 @@ def get_point_list(activity: models.Activity) -> list[list[float]]:
         return [list(coords) for coords in polyline.decode(activity.map.summary_polyline)]
     except models.Map.DoesNotExist:
         return []
+
+
+def longest_activity(start: datetime.datetime, end: datetime.datetime) -> models.Activity | None:
+    return get_activties(start, end).filter(distance__isnull=False).order_by("-distance", "started_at").first()
+
+
+def monthly_kms(start: datetime.datetime, end: datetime.datetime) -> dict[int, float]:
+    """
+    Return the distance in kilometers per month (1-12), in the site's timezone.
+    """
+    tz = timezone.get_default_timezone()
+    kms = {month: 0.0 for month in range(1, 13)}
+    for started_at, distance in get_activties(start, end).values_list("started_at", "distance"):
+        kms[timezone.localtime(started_at, tz).month] += (distance or 0) / 1000
+    return kms

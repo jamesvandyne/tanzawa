@@ -5,6 +5,7 @@ from data.plugins import plugin, pool
 from data.plugins.plugin import RequestContentType
 from data.post import models as post_models
 
+from .application import year_in_review
 from .data import exercise_models
 from .interfaces.public import serializers
 
@@ -36,6 +37,13 @@ class ExercisePlugin(plugin.Plugin):
     @property
     def has_content_hooks(self):
         return True
+
+    @property
+    def has_year_in_review(self) -> bool:
+        return True
+
+    def year_in_review_section(self, request: http.HttpRequest, year: int) -> plugin.YearInReviewSection | None:
+        return year_in_review.build_section(year)
 
     def render_navigation(
         self,
