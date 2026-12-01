@@ -1,24 +1,9 @@
-from dataclasses import dataclass
-
 import extruct
 import mf2util
 import requests
 from bs4 import BeautifulSoup
 
-
-@dataclass
-class LinkedPageAuthor:
-    name: str | None
-    url: str | None
-    photo: str | None  # url
-
-
-@dataclass
-class LinkedPage:
-    url: str
-    title: str
-    description: str
-    author: LinkedPageAuthor | None
+from data.entry.dtos import LinkedPage, LinkedPageAuthor
 
 
 def extract_title(soup: BeautifulSoup) -> str:
