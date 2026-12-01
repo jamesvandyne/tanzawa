@@ -25,6 +25,13 @@ class MSiteSettings(TimestampModel):
         help_text="Prefills the selected trip when creating a new post.",
         on_delete=models.SET_NULL,
     )
+    year_in_review_published_through = models.PositiveSmallIntegerField(
+        default=0,
+        help_text=(
+            "Year in Review pages are public for years up to and including this year. "
+            "0 keeps them all private. Logged-in authors can always preview any year."
+        ),
+    )
 
     class Meta:
         verbose_name = "Site Settings"
