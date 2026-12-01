@@ -187,13 +187,13 @@ class TestMicropub:
 
     @pytest.fixture
     def parsed_linked_page(self):
-        from application.indieweb.extract import LinkedPage, LinkedPageAuthor
+        from data.entry import dtos
 
-        return LinkedPage(
+        return dtos.LinkedPage(
             url="https://jamesvandyne.com/2021/03/02/2021-09.html",
             title="The Week #34",
             description="I forget what I was searching for but I found this fantastic blog",
-            author=LinkedPageAuthor(
+            author=dtos.LinkedPageAuthor(
                 name="James",
                 url="https://jamesvandyne.com/author/jamesvandyne",
                 photo=None,

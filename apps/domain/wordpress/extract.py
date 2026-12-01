@@ -5,7 +5,7 @@ from bs4 import BeautifulSoup
 from django.contrib.gis.geos import Point
 from django.utils.timezone import make_aware
 
-from application.indieweb.extract import LinkedPage, LinkedPageAuthor
+from data.entry import dtos
 from data.entry.models import TEntry
 from data.post.models import MPostStatuses
 
@@ -148,10 +148,10 @@ def extract_checkin(soup: BeautifulSoup) -> dict[str, str | Point]:
     return {}
 
 
-def _extract_author(author: dict[bytes, dict[bytes, dict[int, bytes]]]) -> LinkedPageAuthor | None:
+def _extract_author(author: dict[bytes, dict[bytes, dict[int, bytes]]]) -> dtos.LinkedPageAuthor | None:
     properties = author.get(b"properties")
     if properties:
-        return LinkedPageAuthor(
+        return dtos.LinkedPageAuthor(
             name=get_string_from_dict(properties, b"name"),
             url=get_string_from_dict(properties, b"url"),
             photo=get_string_from_dict(properties, b"photo"),
@@ -159,7 +159,7 @@ def _extract_author(author: dict[bytes, dict[bytes, dict[int, bytes]]]) -> Linke
     return None
 
 
-def _extract_cite(soup: BeautifulSoup, key: str) -> LinkedPage | None:
+def _extract_cite(soup: BeautifulSoup, key: str) -> dtos.LinkedPage | None:
     cite = None
     cites = soup.find_all("meta_key", text=key)
     for c in cites:
@@ -170,7 +170,7 @@ def _extract_cite(soup: BeautifulSoup, key: str) -> LinkedPage | None:
         value = cite.find_next("meta_value")
         value_dict = phpserialize.loads(value.text.encode("utf8"))
         properties = value_dict.get(b"properties", {})
-        return LinkedPage(
+        return dtos.LinkedPage(
             url=get_string_from_dict(properties, b"url"),
             title=get_string_from_dict(properties, b"name"),
             description=get_string_from_dict(properties, b"summary"),
@@ -179,9 +179,9 @@ def _extract_cite(soup: BeautifulSoup, key: str) -> LinkedPage | None:
     return None
 
 
-def extract_in_reply_to(soup: BeautifulSoup) -> LinkedPage | None:
+def extract_in_reply_to(soup: BeautifulSoup) -> dtos.LinkedPage | None:
     return _extract_cite(soup, "mf2_in-reply-to")
 
 
-def extract_bookmark(soup: BeautifulSoup) -> LinkedPage | None:
+def extract_bookmark(soup: BeautifulSoup) -> dtos.LinkedPage | None:
     return _extract_cite(soup, "mf2_bookmark-of")

@@ -3,7 +3,7 @@ import mf2util
 import requests
 from bs4 import BeautifulSoup
 
-from data.entry.dtos import LinkedPage, LinkedPageAuthor
+from data.entry import dtos
 
 
 def extract_title(soup: BeautifulSoup) -> str:
@@ -19,7 +19,7 @@ def extract_description(soup: BeautifulSoup) -> str:
     return desc["content"] if desc else ""
 
 
-def extract_reply_details_from_url(url: str) -> LinkedPage | None:
+def extract_reply_details_from_url(url: str) -> dtos.LinkedPage | None:
     # Specify a custom User Agent as some sites prevent scraping by blocking the default requests UA.
     response = requests.get(url, headers={"User-Agent": "Tanzawa"})
     if response.status_code != 200:
@@ -29,11 +29,11 @@ def extract_reply_details_from_url(url: str) -> LinkedPage | None:
     # title_keys = ["headline", "title", "name"]
     # desc_keys = ["description", "summary"]
     soup = BeautifulSoup(response.text, "html.parser")
-    linked_page = LinkedPage(
+    linked_page = dtos.LinkedPage(
         url=url,
         title=extract_title(soup) or url,
         description=extract_description(soup),
-        author=LinkedPageAuthor(name="", url="", photo=""),
+        author=dtos.LinkedPageAuthor(name="", url="", photo=""),
     )
 
     if data["microformat"]:
@@ -42,7 +42,7 @@ def extract_reply_details_from_url(url: str) -> LinkedPage | None:
         description = entry_soup.text[:255].strip()
         linked_page.title = entry.get("name") or linked_page.title or description[:128].strip()
         linked_page.description = description
-        linked_page.author = LinkedPageAuthor(
+        linked_page.author = dtos.LinkedPageAuthor(
             name=entry.get("author", {}).get("name", ""),
             url=entry.get("author", {}).get("url", ""),
             photo=entry.get("author", {}).get("image"),

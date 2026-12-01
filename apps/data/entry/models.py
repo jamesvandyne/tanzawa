@@ -3,9 +3,9 @@ from django.contrib.gis.db import models as geo_models
 from django.db import models
 from django.db.models import Q
 
-from application.indieweb.extract import LinkedPage, LinkedPageAuthor
 from core.constants import Visibility
 from core.models import TimestampModel
+from data.entry import dtos
 from data.indieweb import constants as indieweb_constants
 
 
@@ -90,12 +90,12 @@ class TReply(TimestampModel):
         return f"{self.t_entry} : {self.u_in_reply_to}"
 
     @property
-    def linked_page(self) -> LinkedPage:
-        return LinkedPage(
+    def linked_page(self) -> dtos.LinkedPage:
+        return dtos.LinkedPage(
             url=self.u_in_reply_to,
             title=self.title,
             description=self.quote,
-            author=LinkedPageAuthor(name=self.author, url=self.author_url, photo=self.author_photo),
+            author=dtos.LinkedPageAuthor(name=self.author, url=self.author_url, photo=self.author_photo),
         )
 
     def update(
@@ -129,12 +129,12 @@ class TBookmark(TimestampModel):
         return f"{self.t_entry} : {self.u_bookmark_of}"
 
     @property
-    def linked_page(self) -> LinkedPage:
-        return LinkedPage(
+    def linked_page(self) -> dtos.LinkedPage:
+        return dtos.LinkedPage(
             url=self.u_bookmark_of,
             title=self.title,
             description=self.quote,
-            author=LinkedPageAuthor(name=self.author, url=self.author_url, photo=self.author_photo),
+            author=dtos.LinkedPageAuthor(name=self.author, url=self.author_url, photo=self.author_photo),
         )
 
     def update(
