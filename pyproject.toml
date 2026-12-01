@@ -32,8 +32,8 @@ layers = [
 ignore_imports = [
     # The root URLconf wires every layer together.
     "core.urls -> data.plugins.pool",
+    "core.urls -> interfaces.public.views",
     # Violations that predate this contract. Fix them and delete the entry. Do not add new ones.
-    "core.views -> data.wordpress.models",
     "interfaces.commands.management.commands.import_all_strava_activities -> tanzawa_plugin.exercise.application.strava",
     "interfaces.commands.management.commands.import_all_strava_activities -> tanzawa_plugin.exercise.data.strava.models",
 ]

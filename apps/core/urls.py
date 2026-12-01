@@ -3,8 +3,7 @@ from django.contrib import admin
 from django.urls import include, path
 
 from data.plugins import pool
-
-from . import views
+from interfaces.public import views
 
 urlpatterns = [
     path("a/", include("interfaces.dashboard.urls")),
