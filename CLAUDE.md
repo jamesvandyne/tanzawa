@@ -64,6 +64,13 @@ Any directory in `apps/tanzawa_plugin/` with an `__init__.py` is auto-added to `
 - Dashboard CSS: `front/css/style.css` → `static/tailwind/style.css`. Public theme CSS: `front/src/themes/<theme>/style.css` → `<theme>/static/<theme>/style.css` (Tailwind v4, colors in `@theme`). Theme asset rules in `front/src/themes/README.md`.
 - Maps use Leaflet via Stimulus controllers.
 
+## Code conventions
+
+- Import modules, not the functions or classes inside them: `from domain.indieweb import utils`, then `utils.render_attachment(...)`, not `from domain.indieweb.utils import render_attachment`. This includes the standard library and third-party packages.
+- If two modules share a name, or one clashes with a local name, alias it with its package: `from domain.indieweb import utils as indieweb_utils`.
+- Exception: re-exports in an `__init__.py`.
+- Existing code is mixed. Follow this in lines you add or change, but don't convert other imports in an unrelated commit.
+
 ## Testing conventions
 
 - Tests live in `tests/` (`unit`, `integration`, `functional`, and per-area `test_*` dirs); factories are in `tests/factories/`, use them instead of building models by hand.
