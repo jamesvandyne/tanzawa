@@ -34,7 +34,6 @@ ignore_imports = [
     "core.urls -> data.plugins.pool",
     # Violations that predate this contract. Fix them and delete the entry. Do not add new ones.
     "core.views -> data.wordpress.models",
-    "data.indieweb.handlers -> application.indieweb.webmentions",
     "interfaces.commands.management.commands.import_all_strava_activities -> tanzawa_plugin.exercise.application.strava",
     "interfaces.commands.management.commands.import_all_strava_activities -> tanzawa_plugin.exercise.data.strava.models",
 ]
