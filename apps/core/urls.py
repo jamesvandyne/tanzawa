@@ -7,7 +7,8 @@ from interfaces.public import views
 
 urlpatterns = [
     path("a/", include("interfaces.dashboard.urls")),
-    path("webmention/", include("webmention.urls")),
+    # Overrides django-webmention's receive view.
+    path("webmention/", include("interfaces.public.webmention.urls")),
     path("admin/", admin.site.urls),
     path("auth/", include("django.contrib.auth.urls")),
     path("favicon.ico", views.favicon),
