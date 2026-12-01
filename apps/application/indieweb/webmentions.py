@@ -128,7 +128,8 @@ def _extract_microformat_data(*, webmention: webmention_models.WebMentionRespons
         webmention.source,
         [webmention.response_to],
     )
-    return mf_data
+    # Sources without an h-entry have no data, but still need a moderation record.
+    return mf_data or {}
 
 
 def _find_a_tags(e_content: str) -> list[str]:
