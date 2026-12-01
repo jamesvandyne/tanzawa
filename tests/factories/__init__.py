@@ -7,6 +7,7 @@ from .entry import (
     StatusEntry,
 )
 from .files import File
+from .indieweb import WebMentionResponse
 from .plugins import MPlugin
 from .post import (
     DraftNotePost,

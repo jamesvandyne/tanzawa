@@ -4,3 +4,57 @@ line-length = 120
 [tool.isort]
 profile = "black"
 known_first_party = "application,core,data,domain,interfaces,tanzawa_plugin,tests"
+
+[tool.importlinter]
+root_packages = [
+    "tanzawa_plugin",
+    "interfaces",
+    "application",
+    "domain",
+    "data",
+    "core",
+]
+
+[[tool.importlinter.contracts]]
+id = "layers"
+name = "Layers only import from the layers below them"
+type = "layers"
+# Plugins sit on top: they may import anything from interfaces down, as a plugin could override
+# an interface. Nothing outside of a plugin may import one.
+layers = [
+    "tanzawa_plugin",
+    "interfaces",
+    "application",
+    "domain",
+    "data",
+    "core",
+]
+ignore_imports = [
+    # The root URLconf wires every layer together.
+    "core.urls -> data.plugins.pool",
+    "core.urls -> interfaces.public.views",
+]
+
+[[tool.importlinter.contracts]]
+id = "plugin-layers"
+name = "Plugins follow the same layering internally"
+type = "layers"
+containers = ["tanzawa_plugin.*"]
+# Layers are optional as small plugins are flat, e.g. views.py instead of interfaces/.
+layers = [
+    "(plugin) | (urls) | (admin_urls)",
+    "(interfaces) | (views) | (management)",
+    "(application)",
+    "(domain) | (queries)",
+    "(data) | (models)",
+]
+ignore_imports = [
+    # Django discovers models through <app>.models.
+    "tanzawa_plugin.exercise.models -> tanzawa_plugin.exercise.data",
+]
+
+[[tool.importlinter.contracts]]
+id = "plugin-independence"
+name = "Plugins do not import each other"
+type = "independence"
+modules = ["tanzawa_plugin.*"]

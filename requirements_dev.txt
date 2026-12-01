@@ -17,4 +17,5 @@ black
 django-debug-toolbar
 mkdocs
 isort
+import-linter
 factory_boy
