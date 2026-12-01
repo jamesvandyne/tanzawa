@@ -113,5 +113,10 @@ class PluginPool:
             if enabled_plugin.has_feed_hooks:
                 yield enabled_plugin
 
+    def year_in_review_plugins(self) -> Iterable[plugin.Plugin]:
+        for enabled_plugin in self.enabled_plugins():
+            if enabled_plugin.has_year_in_review:
+                yield enabled_plugin
+
 
 plugin_pool = PluginPool()

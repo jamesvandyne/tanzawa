@@ -1,4 +1,5 @@
 import abc
+import dataclasses
 from typing import Protocol
 
 from django import http, urls
@@ -81,7 +82,44 @@ class ContentHook(Protocol):
         return ""
 
 
-class Plugin(abc.ABC, NavigationProtocol, FeedHook, ContentHook):
+@dataclasses.dataclass(frozen=True)
+class YearInReviewStat:
+    label: str
+    value: str
+    detail: str = ""
+
+
+@dataclasses.dataclass(frozen=True)
+class YearInReviewSection:
+    """
+    A section a plugin contributes to the Year in Review page.
+
+    Sections are sorted by ``order`` (lower first). ``html`` is an optional, already rendered fragment for
+    visuals the stats cannot express, such as a map.
+    """
+
+    title: str
+    order: int = 100
+    stats: list[YearInReviewStat] = dataclasses.field(default_factory=list)
+    html: str = ""
+
+
+class YearInReviewHook(Protocol):
+    @property
+    def has_year_in_review(self) -> bool:
+        """
+        Plugins which contribute a section to the Year in Review page should return True
+        """
+        return False
+
+    def year_in_review_section(self, request: http.HttpRequest, year: int) -> YearInReviewSection | None:
+        """
+        Returns this plugin's section for the given year, or None when it has nothing to show.
+        """
+        return None
+
+
+class Plugin(abc.ABC, NavigationProtocol, FeedHook, ContentHook, YearInReviewHook):
     name: str
     description: str
     # A unique namespaced identifier for the plugin
