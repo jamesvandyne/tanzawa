@@ -35,6 +35,7 @@ urlpatterns = [
             "interfaces.public.maps.urls",
         ),
     ),
+    path("", include("interfaces.public.wrapped.urls")),
     path(
         "files/",
         include(

@@ -1,0 +1,98 @@
+{% extends "base_public.html" %}
+
+{% block content %}
+{% with core=review.core %}
+<div class="wrapped h-[80vh] overflow-y-auto snap-y snap-mandatory max-w-3xl mx-auto">
+    {% if is_preview %}
+        <p class="help-text text-center mb-2">Preview: this year is not published yet. Only you can see it.</p>
+    {% endif %}
+
+    <section class="snap-start min-h-[80vh] flex flex-col justify-center items-center text-center p-6">
+        <p class="help-text uppercase tracking-widest">Year in Review</p>
+        <h1 class="text-6xl font-bold my-4">{{ review.year }}</h1>
+        <p class="text-xl">Here's what happened. Scroll down.</p>
+    </section>
+
+    {% if core.total_posts %}
+    <section class="snap-start min-h-[80vh] flex flex-col justify-center items-center text-center p-6">
+        <p class="help-text uppercase tracking-widest">Posts</p>
+        <p class="text-7xl font-bold my-4">{{ core.total_posts }}</p>
+        <ul class="text-lg">
+            {% for kind, total in core.posts_per_kind.items %}
+                <li>{{ total }} {{ kind }}{{ total|pluralize }}</li>
+            {% endfor %}
+        </ul>
+    </section>
+
+    <section class="snap-start min-h-[80vh] flex flex-col justify-center items-center text-center p-6">
+        <p class="help-text uppercase tracking-widest">Words written</p>
+        <p class="text-7xl font-bold my-4">{{ core.total_words }}</p>
+        {% if core.longest_post %}
+            <p class="text-lg">The longest was <a href="{{ core.longest_post.post.url }}" class="underline">{{ core.longest_post.post.title }}</a>, at {{ core.longest_post.words }} word{{ core.longest_post.words|pluralize }}.</p>
+        {% endif %}
+    </section>
+
+    {% if core.busiest_month %}
+    <section class="snap-start min-h-[80vh] flex flex-col justify-center items-center text-center p-6">
+        <p class="help-text uppercase tracking-widest">Busiest month</p>
+        <p class="text-7xl font-bold my-4">{{ core.busiest_month.month|date:"F" }}</p>
+        <p class="text-lg">{{ core.busiest_month.posts }} post{{ core.busiest_month.posts|pluralize }}</p>
+    </section>
+    {% endif %}
+
+    <section class="snap-start min-h-[80vh] flex flex-col justify-center items-center text-center p-6">
+        <p class="help-text uppercase tracking-widest">First and last</p>
+        <p class="text-lg my-2">It started on {{ core.first_post.dt_published|date:"F j" }} with <a href="{{ core.first_post.url }}" class="underline">{{ core.first_post.title }}</a>.</p>
+        <p class="text-lg my-2">It ended on {{ core.last_post.dt_published|date:"F j" }} with <a href="{{ core.last_post.url }}" class="underline">{{ core.last_post.title }}</a>.</p>
+    </section>
+    {% endif %}
+
+    {% if core.places %}
+    <section class="snap-start min-h-[80vh] flex flex-col justify-center items-center text-center p-6">
+        <p class="help-text uppercase tracking-widest">Places checked in</p>
+        <p class="text-7xl font-bold my-4">{{ core.places|length }}</p>
+        <ul class="text-lg">
+            {% for place in core.places|slice:":10" %}
+                <li>{{ place.locality|default:place.region }}{% if place.country_name %}, {{ place.country_name }}{% endif %}</li>
+            {% endfor %}
+        </ul>
+    </section>
+    {% endif %}
+
+    {% if core.trips %}
+    <section class="snap-start min-h-[80vh] flex flex-col justify-center items-center text-center p-6">
+        <p class="help-text uppercase tracking-widest">Trips</p>
+        <p class="text-7xl font-bold my-4">{{ core.trips|length }}</p>
+        <ul class="text-lg">
+            {% for trip in core.trips %}
+                <li><a href="{{ trip.url }}" class="underline">{{ trip.name }}</a></li>
+            {% endfor %}
+        </ul>
+    </section>
+    {% endif %}
+
+    {% if core.photos %}
+    <section class="snap-start min-h-[80vh] flex flex-col justify-center items-center text-center p-6">
+        <p class="help-text uppercase tracking-widest">Photos shared</p>
+        <p class="text-7xl font-bold my-4">{{ core.photos }}</p>
+    </section>
+    {% endif %}
+
+    {% for section in review.sections %}
+    <section class="snap-start min-h-[80vh] flex flex-col justify-center items-center text-center p-6">
+        <p class="help-text uppercase tracking-widest">{{ section.title }}</p>
+        <dl class="grid grid-cols-2 gap-4 my-4">
+            {% for stat in section.stats %}
+                <div>
+                    <dd class="text-4xl font-bold">{{ stat.value }}</dd>
+                    <dt class="text-lg">{{ stat.label }}</dt>
+                    {% if stat.detail %}<p class="help-text">{{ stat.detail }}</p>{% endif %}
+                </div>
+            {% endfor %}
+        </dl>
+        {% if section.html %}{{ section.html|safe }}{% endif %}
+    </section>
+    {% endfor %}
+</div>
+{% endwith %}
+{% endblock %}

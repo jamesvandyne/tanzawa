@@ -19,6 +19,7 @@ from data.indieweb import constants as indieweb_constants
 from data.post import models as post_models
 from data.trips import models as trip_models
 from domain.posts import queries as post_queries
+from domain.settings import queries as settings_queries
 
 
 @dataclasses.dataclass(frozen=True)
@@ -179,3 +180,10 @@ def photo_count(year: int, user_id: int | None) -> int:
         .distinct()
         .count()
     )
+
+
+def is_year_public(year: int) -> bool:
+    """
+    Is the Year in Review for this year open to anonymous visitors?
+    """
+    return year <= settings_queries.get_site_settings().year_in_review_published_through
