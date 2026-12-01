@@ -46,7 +46,7 @@ containers = ["tanzawa_plugin.*"]
 # Layers are optional as small plugins are flat, e.g. views.py instead of interfaces/.
 layers = [
     "(plugin) | (urls) | (admin_urls)",
-    "(interfaces) | (views)",
+    "(interfaces) | (views) | (management)",
     "(application)",
     "(domain) | (queries)",
     "(data) | (models)",
