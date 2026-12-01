@@ -139,7 +139,7 @@ def micropub(request):  # noqa: C901 too complex (30)
     embedded_images = utils.extract_base64_images(soup)
     photo_fields = serializer.validated_data["properties"].get("photo", [])
     for image in embedded_images + photo_fields:
-        tag = save_and_get_tag(request, image)
+        tag = _save_and_get_tag(request, image)
         if not tag:
             continue
         # photo attachment
@@ -182,7 +182,7 @@ def micropub(request):  # noqa: C901 too complex (30)
     return Response(data=response, status=status.HTTP_400_BAD_REQUEST)
 
 
-def save_and_get_tag(request, image: utils.DataImage) -> BeautifulSoup | None:
+def _save_and_get_tag(request, image: utils.DataImage) -> BeautifulSoup | None:
     # convert base64 embeded image to a SimpleFileUpload object
     upload_file, width, height = images.bytes_as_upload_image(image.decode(), image.mime_type)
     if not upload_file:
