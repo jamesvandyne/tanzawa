@@ -19,9 +19,10 @@ pytest -m "not slow"                     # what CI runs
 tox -e lint                              # flake8 + black --check + isort --check-only
 tox -e fmt                               # black + isort (line length 120)
 tox -e typecheck                         # mypy apps (check_untyped_defs on)
+tox -e imports                           # import-linter (layering contracts in pyproject.toml)
 ```
 
-CI runs plain `tox` (py315, flake8, typecheck, lint). flake8 max-complexity is 10.
+CI runs plain `tox` (py315, flake8, typecheck, lint, imports). flake8 max-complexity is 10.
 
 Frontend (in `front/`; compiled output is committed under `static/` and `front/src/themes/*/static/`, so rebuild and commit it when changing JS/CSS/templates' Tailwind classes):
 
@@ -40,7 +41,9 @@ Imports are top-level package names (`from data.post import models`), because `a
 - `domain/` — business logic with no HTTP: `queries.py` (read-side, returns querysets/dataclasses) and `operations.py` (writes). Put new query logic here, not in views.
 - `application/` — use-cases that orchestrate several domain pieces or external services (create/update entry, Bridgy, open graph, IndieWeb extraction).
 - `interfaces/` — delivery layer: `public/` (visitor-facing views and URLs), `dashboard/` (authenticated admin UI, HTMX-driven), `admin/` (Django admin registrations), `commands/` (management commands), `common/` (middleware, forms, templatetags). Views should stay thin and call `domain`/`application`.
-Layering is strict and one-directional: `interfaces → application → domain → data`. A layer may only import from layers below it. Views may run their own queries, but wrap them in private functions (`_get_...`) and prefer moving them into `domain` over time.
+Layering is strict and one-directional: `interfaces → application → domain → data`. A layer may only import from layers below it. Plugins sit above `interfaces` and may import anything from it down (a plugin could override an interface), but nothing outside of a plugin may import one, and plugins may not import each other. `core` sits below `data`; only `core/urls.py` imports upwards. import-linter enforces this (`tox -e imports`): fix a violation by moving code, not by adding to `ignore_imports`. Every package needs an `__init__.py`, or import-linter does not check it.
+
+Views may run their own queries, but wrap them in private functions (`_get_...`) and prefer moving them into `domain` over time.
 
 New code goes in a new `domain` module. If it is only relevant to plugin functionality, put it in the plugin instead, and have the plugin follow the same internal layering.
 
