@@ -1,9 +1,11 @@
+import json
 import logging
 from collections.abc import Callable
 
 from bs4 import BeautifulSoup
 from django import forms
 from django.db import transaction
+from django.template import loader
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.decorators import api_view
@@ -15,12 +17,8 @@ from application.indieweb import webmentions as webmention_app
 from application.indieweb.location import location_to_pointfield_input
 from data.entry import models as entry_models
 from data.indieweb.constants import MPostStatuses
-from domain.indieweb import indieauth
-from domain.indieweb.utils import (
-    extract_base64_images,
-    render_attachment,
-    save_and_get_tag,
-)
+from domain.images import images
+from domain.indieweb import indieauth, utils
 from domain.settings import queries as settings_queries
 from interfaces.dashboard.entry.forms import (
     CreateArticleForm,
@@ -138,7 +136,7 @@ def micropub(request):  # noqa: C901 too complex (30)
     # Save and replace any embedded images
     soup = BeautifulSoup(form_data["e_content"], "html.parser")
 
-    embedded_images = extract_base64_images(soup)
+    embedded_images = utils.extract_base64_images(soup)
     photo_fields = serializer.validated_data["properties"].get("photo", [])
     for image in embedded_images + photo_fields:
         tag = save_and_get_tag(request, image)
@@ -158,7 +156,7 @@ def micropub(request):  # noqa: C901 too complex (30)
 
     # Append any attachments
     for attachment in attachments:
-        tag = render_attachment(request, attachment)
+        tag = utils.render_attachment(request, attachment)
         form_data["e_content"] += tag
 
     form_class = _determine_validation_form(
@@ -182,6 +180,39 @@ def micropub(request):  # noqa: C901 too complex (30)
     named_forms["entry"] = form
     response = {key: value.errors.as_json() for key, value in named_forms.items()}
     return Response(data=response, status=status.HTTP_400_BAD_REQUEST)
+
+
+def save_and_get_tag(request, image: utils.DataImage) -> BeautifulSoup | None:
+    # convert base64 embeded image to a SimpleFileUpload object
+    upload_file, width, height = images.bytes_as_upload_image(image.decode(), image.mime_type)
+    if not upload_file:
+        return None
+    # Save to disk
+    file_form = MediaUploadForm(files={"file": upload_file})
+    if file_form.is_valid():
+        t_file = file_form.save()
+        img_src = request.build_absolute_uri(t_file.get_absolute_url())
+        context = {
+            "mime": image.mime_type,
+            "src": img_src,
+            "width": width,
+            "height": height,
+            "trix_attachment_data": json.dumps(
+                {
+                    "contentType": image.mime_type,
+                    "filename": upload_file.name,
+                    "filesize": t_file.file.size,
+                    "height": height,
+                    "href": f"{img_src}?content-disposition=attachment",
+                    "url": img_src,
+                    "width": width,
+                }
+            ),
+        }
+        # Render as trix
+        return BeautifulSoup(loader.render_to_string("trix/figure.html", context), "html.parser")
+    logger.info("unable to save image: %s", file_form.errors)
+    return None
 
 
 def _determine_validation_form(

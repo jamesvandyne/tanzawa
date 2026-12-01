@@ -19,8 +19,6 @@ from mf2util import (
 from PIL import Image
 
 from data.files.models import TFile
-from domain.images.images import bytes_as_upload_image
-from interfaces.public.files.forms import MediaUploadForm
 
 IMG_DATA_PATTERN = re.compile(r"^data:(?P<mime_type>.+);(?P<encoding>.+),(?P<image_data>.+)$")
 
@@ -113,39 +111,6 @@ def download_image(url: str) -> DataImage | None:
             encoding="none",
             tag=None,
         )
-    return None
-
-
-def save_and_get_tag(request, image: DataImage) -> BeautifulSoup | None:
-    # convert base64 embeded image to a SimpleFileUpload object
-    upload_file, width, height = bytes_as_upload_image(image.decode(), image.mime_type)
-    if not upload_file:
-        return None
-    # Save to disk
-    file_form = MediaUploadForm(files={"file": upload_file})
-    if file_form.is_valid():
-        t_file = file_form.save()
-        img_src = request.build_absolute_uri(t_file.get_absolute_url())
-        context = {
-            "mime": image.mime_type,
-            "src": img_src,
-            "width": width,
-            "height": height,
-            "trix_attachment_data": json.dumps(
-                {
-                    "contentType": image.mime_type,
-                    "filename": upload_file.name,
-                    "filesize": t_file.file.size,
-                    "height": height,
-                    "href": f"{img_src}?content-disposition=attachment",
-                    "url": img_src,
-                    "width": width,
-                }
-            ),
-        }
-        # Render as trix
-        return BeautifulSoup(render_to_string("trix/figure.html", context), "html.parser")
-    logger.info("unable to save image: %s", file_form.errors)
     return None
 
 
