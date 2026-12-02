@@ -91,6 +91,7 @@ INSTALLED_APPS = [
     "data.indieweb",
     "data.wordpress",
     "data.plugins",
+    "data.wrapped",
     "interfaces",
 ]
 
