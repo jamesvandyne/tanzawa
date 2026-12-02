@@ -2,6 +2,7 @@ import base64
 import json
 import logging
 import re
+import typing
 from dataclasses import dataclass
 from itertools import chain
 
@@ -42,7 +43,7 @@ class DataImage:
         return None
 
 
-def find_entry(parsed, types, target_url):
+def find_entry(parsed, types, target_url) -> dict[str, typing.Any] | None:
     """Find the first comment, reply, like of that matches our current post
 
     Some contain multiple webmentions (items). mf2py by default returns the first item, regardless
@@ -68,7 +69,7 @@ def interpret_comment(
     base_href=None,
     want_json=False,
     fetch_mf2_func=None,
-):
+) -> dict[str, typing.Any] | None:
     """The same as mf2py, except it filters the entry by the target url"""
     item = find_entry(parsed, ["h-entry"], target_urls[0])
     if item:
@@ -91,6 +92,7 @@ def interpret_comment(
                 result["invitees"] = [parse_author(inv) for inv in invitees]
 
         return result
+    return None
 
 
 def extract_base64_images(soup: BeautifulSoup) -> list[DataImage]:
