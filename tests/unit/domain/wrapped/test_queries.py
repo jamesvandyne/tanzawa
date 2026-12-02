@@ -2,6 +2,7 @@ import datetime
 import zoneinfo
 
 import pytest
+from django.contrib.gis import geos
 
 from core import constants
 from domain.wrapped import queries
@@ -151,3 +152,115 @@ class TestStats:
         assert queries.busiest_month(2025, None) is None
         assert queries.longest_post(2025, None) is None
         assert queries.first_post(2025, None) is None
+
+
+TOKYO = (139.6917, 35.6895)
+OSAKA = (135.5023, 34.6937)
+LISBON = (-9.1393, 38.7223)
+
+
+@pytest.fixture
+def checkin(factory, author):
+    def make(dt_published, name, locality, country_name="Japan", lon_lat=TOKYO, **post_kwargs):
+        entry = factory.CheckinEntry(
+            t_post__p_author=author,
+            t_post__dt_published=dt_published,
+            **{f"t_post__{key}": value for key, value in post_kwargs.items()},
+        )
+        entry.t_checkin.name = name
+        entry.t_checkin.save()
+        location = entry.t_checkin.t_location
+        location.locality = locality
+        location.region = ""
+        location.country_name = country_name
+        location.point = geos.Point(*lon_lat)
+        location.save()
+        return entry.t_post
+
+    return make
+
+
+@pytest.mark.django_db
+class TestCheckinStats:
+    def test_totals_count_new_venues_against_earlier_years(self, checkin):
+        checkin(_at(5, year=2024), "Blue Bottle", "Tokyo")
+        checkin(_at(1), "Blue Bottle", "Tokyo")
+        checkin(_at(2), "Blue Bottle", "Tokyo")
+        checkin(_at(3), "Okonomiyaki Kiji", "Osaka", lon_lat=OSAKA)
+        checkin(_at(4), "Cafe Lisboa", "Lisbon", "Portugal", lon_lat=LISBON)
+
+        assert queries.checkin_totals(2025, None) == queries.CheckinTotals(
+            checkins=4, venues=3, new_venues=2, cities=3, countries=2
+        )
+
+    def test_private_checkins_hidden_from_anonymous(self, checkin, author):
+        checkin(_at(1), "Blue Bottle", "Tokyo")
+        checkin(_at(2), "Secret Spot", "Tokyo", visibility=constants.Visibility.PRIVATE)
+
+        assert queries.checkin_totals(2025, None).checkins == 1
+        assert queries.checkin_totals(2025, author.pk).checkins == 2
+
+    def test_regular_venues_need_repeat_visits(self, checkin):
+        for month in (1, 2, 3):
+            checkin(_at(month), "Blue Bottle", "Tokyo")
+        checkin(_at(4), "Kissa", "Tokyo")
+        checkin(_at(5), "Kissa", "Tokyo")
+        checkin(_at(6), "Once Only", "Tokyo")
+
+        assert queries.regular_venues(2025, None) == [
+            queries.VenueVisits(name="Blue Bottle", locality="Tokyo", visits=3),
+            queries.VenueVisits(name="Kissa", locality="Tokyo", visits=2),
+        ]
+
+    def test_distance_adds_up_consecutive_checkins(self, checkin):
+        checkin(_at(1), "A", "Tokyo")
+        checkin(_at(2), "B", "Osaka", lon_lat=OSAKA)
+        checkin(_at(3), "C", "Tokyo")
+
+        # Tokyo to Osaka is about 397 km as the crow flies; there and back again.
+        assert queries.checkin_distance_km(2025, None) == pytest.approx(794, abs=5)
+
+    def test_furthest_from_haneda_by_default(self, checkin):
+        checkin(_at(1), "A", "Tokyo")
+        checkin(_at(2), "C", "Osaka", lon_lat=OSAKA)
+        checkin(_at(3), "Cafe Lisboa", "Lisbon", "Portugal", lon_lat=LISBON)
+
+        furthest = queries.furthest_checkin(2025, None)
+
+        assert furthest is not None
+        assert furthest.name == "Cafe Lisboa"
+        assert furthest.place == "Lisbon, Portugal"
+        assert furthest.start.name == "Haneda Airport"
+        assert furthest.km == pytest.approx(11_170, rel=0.01)
+
+    def test_furthest_from_the_years_start_point(self, checkin, factory):
+        factory.YearInReview(year=2025, start_name="Lisbon Airport", start_latitude=38.7742, start_longitude=-9.1342)
+        checkin(_at(1), "Cafe Lisboa", "Lisbon", "Portugal", lon_lat=LISBON)
+        checkin(_at(2), "C", "Osaka", lon_lat=OSAKA)
+
+        furthest = queries.furthest_checkin(2025, None)
+
+        assert furthest is not None
+        assert furthest.name == "C"
+        assert furthest.start.name == "Lisbon Airport"
+
+    def test_no_furthest_when_staying_near_the_start(self, checkin):
+        checkin(_at(1), "A", "Tokyo")
+        checkin(_at(2), "B", "Tokyo")
+
+        assert queries.furthest_checkin(2025, None) is None
+
+    def test_favorite_weekday(self, checkin):
+        # 2025-03-01 and 2025-03-08 are Saturdays; 2025-03-03 is a Monday.
+        checkin(_at(3, day=1), "A", "Tokyo")
+        checkin(_at(3, day=8), "B", "Tokyo")
+        checkin(_at(3, day=3), "C", "Tokyo")
+
+        assert queries.favorite_weekday(2025, None) == queries.FavoriteWeekday(weekday="Saturday", checkins=2)
+
+    def test_empty_year(self):
+        assert queries.checkin_totals(2025, None).checkins == 0
+        assert queries.regular_venues(2025, None) == []
+        assert queries.checkin_distance_km(2025, None) == 0
+        assert queries.furthest_checkin(2025, None) is None
+        assert queries.favorite_weekday(2025, None) is None

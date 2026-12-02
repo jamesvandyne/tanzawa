@@ -67,3 +67,17 @@ class TestYearInReviewView:
         factory.Settings(year_in_review_published_through=2025)
 
         assert client.get(reverse("public:year_in_review", args=[2025])).status_code == 404
+
+    def test_renders_checkin_cards(self, client, url, factory, author):
+        factory.Settings(year_in_review_published_through=2025)
+        for day in (1, 8):
+            factory.CheckinEntry(
+                t_post__p_author=author,
+                t_post__dt_published=datetime.datetime(2025, 3, day, 12, tzinfo=datetime.UTC),
+            )
+
+        response = client.get(url)
+
+        assert response.status_code == 200
+        assert b"Your regular" in response.content
+        assert b"Favorite day out" in response.content

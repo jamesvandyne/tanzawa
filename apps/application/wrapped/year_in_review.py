@@ -20,8 +20,17 @@ class CoreStats:
     first_post: queries.PostSummary | None
     last_post: queries.PostSummary | None
     places: list[queries.Place]
+    checkins: queries.CheckinTotals
+    regular_venues: list[queries.VenueVisits]
+    checkin_distance_km: float
+    furthest_checkin: queries.FurthestCheckin | None
+    favorite_weekday: queries.FavoriteWeekday | None
     trips: list[queries.TripSummary]
     photos: int
+
+    @property
+    def times_around_the_world(self) -> float:
+        return self.checkin_distance_km / queries.EARTH_CIRCUMFERENCE_KM
 
 
 @dataclasses.dataclass(frozen=True)
@@ -45,6 +54,11 @@ def _core_stats(year: int, user_id: int | None) -> CoreStats:
         first_post=queries.first_post(year, user_id),
         last_post=queries.last_post(year, user_id),
         places=queries.checkin_places(year, user_id),
+        checkins=queries.checkin_totals(year, user_id),
+        regular_venues=queries.regular_venues(year, user_id),
+        checkin_distance_km=queries.checkin_distance_km(year, user_id),
+        furthest_checkin=queries.furthest_checkin(year, user_id),
+        favorite_weekday=queries.favorite_weekday(year, user_id),
         trips=queries.trips(year, user_id),
         photos=queries.photo_count(year, user_id),
     )
