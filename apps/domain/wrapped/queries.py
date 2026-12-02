@@ -351,6 +351,33 @@ def furthest_checkin(year: int, user_id: int | None) -> FurthestCheckin | None:
     )
 
 
+@dataclasses.dataclass(frozen=True)
+class MapPoint:
+    name: str
+    lat: float
+    lon: float
+    visits: int
+
+
+def checkin_map_points(year: int, user_id: int | None) -> list[MapPoint]:
+    """
+    One point per venue checked in at during the year, at the average of its check-ins, most visited first.
+    """
+    by_venue: dict[str, list[_Checkin]] = collections.defaultdict(list)
+    for checkin in _checkins(_posts_for_year(year, user_id)):
+        by_venue[checkin.name].append(checkin)
+    points = [
+        MapPoint(
+            name=name,
+            lat=sum(c.lat for c in visits) / len(visits),
+            lon=sum(c.lon for c in visits) / len(visits),
+            visits=len(visits),
+        )
+        for name, visits in by_venue.items()
+    ]
+    return sorted(points, key=lambda point: (-point.visits, point.name))
+
+
 def favorite_weekday(year: int, user_id: int | None) -> FavoriteWeekday | None:
     """
     The day of the week with the most check-ins, in the site's timezone. Ties go to Monday-first order.

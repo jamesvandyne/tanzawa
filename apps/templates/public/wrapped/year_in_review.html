@@ -113,12 +113,16 @@
     {% if core.places %}
     <section class="snap-start min-h-[80vh] flex flex-col justify-center items-center text-center p-6">
         <p class="help-text uppercase tracking-widest">Where you checked in</p>
-        <ul class="text-lg mt-4">
-            {% for place in core.places|slice:":10" %}
+        {% if core.checkin_map_points %}
+            {{ checkin_map|json_script:"wrapped-checkin-map" }}
+            <div class="w-full h-72 my-4 rounded" data-controller="year-in-review-map" data-year-in-review-map-source-value="wrapped-checkin-map"></div>
+        {% endif %}
+        <ul class="text-lg">
+            {% for place in core.places|slice:":5" %}
                 <li>{{ place.locality|default:place.region }}{% if place.country_name %}, {{ place.country_name }}{% endif %}</li>
             {% endfor %}
         </ul>
-        {% if core.places|length > 10 %}<p class="help-text">and {{ core.places|length|add:"-10" }} more</p>{% endif %}
+        {% if core.places|length > 5 %}<p class="help-text">and {{ core.places|length|add:"-5" }} more</p>{% endif %}
     </section>
     {% endif %}
 

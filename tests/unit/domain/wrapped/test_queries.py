@@ -263,6 +263,16 @@ class TestCheckinStats:
         # A plane flies north of the straight line on the map.
         assert max(lat for lat, _ in arc) > 45
 
+    def test_map_points_one_per_venue(self, checkin):
+        checkin(_at(1), "Blue Bottle", "Tokyo", lon_lat=(139.0, 35.0))
+        checkin(_at(2), "Blue Bottle", "Tokyo", lon_lat=(139.2, 35.2))
+        checkin(_at(3), "Cafe Lisboa", "Lisbon", "Portugal", lon_lat=LISBON)
+
+        assert queries.checkin_map_points(2025, None) == [
+            queries.MapPoint(name="Blue Bottle", lat=pytest.approx(35.1), lon=pytest.approx(139.1), visits=2),
+            queries.MapPoint(name="Cafe Lisboa", lat=LISBON[1], lon=LISBON[0], visits=1),
+        ]
+
     def test_favorite_weekday(self, checkin):
         # 2025-03-01 and 2025-03-08 are Saturdays; 2025-03-03 is a Monday.
         checkin(_at(3, day=1), "A", "Tokyo")

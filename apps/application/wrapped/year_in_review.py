@@ -25,6 +25,7 @@ class CoreStats:
     checkin_distance_km: float
     furthest_checkin: queries.FurthestCheckin | None
     favorite_weekday: queries.FavoriteWeekday | None
+    checkin_map_points: list[queries.MapPoint]
     trips: list[queries.TripSummary]
     photos: int
 
@@ -59,6 +60,7 @@ def _core_stats(year: int, user_id: int | None) -> CoreStats:
         checkin_distance_km=queries.checkin_distance_km(year, user_id),
         furthest_checkin=queries.furthest_checkin(year, user_id),
         favorite_weekday=queries.favorite_weekday(year, user_id),
+        checkin_map_points=queries.checkin_map_points(year, user_id),
         trips=queries.trips(year, user_id),
         photos=queries.photo_count(year, user_id),
     )

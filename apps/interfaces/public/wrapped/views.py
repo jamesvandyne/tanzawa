@@ -1,3 +1,5 @@
+import dataclasses
+
 from django import http
 from django.shortcuts import render
 
@@ -23,6 +25,7 @@ def year_in_review(request: http.HttpRequest, year: int) -> http.HttpResponse:
     context = {
         "review": review,
         "furthest_map": _furthest_map(review),
+        "checkin_map": {"points": [dataclasses.asdict(point) for point in review.core.checkin_map_points]},
         "is_preview": not queries.is_year_public(year),
         "selected": ["wrapped"],
         "title": f"{year} in Review",
