@@ -1,0 +1,187 @@
+{% extends "base_public.html" %}
+
+{% block content %}
+{% with core=review.core %}
+<div class="wrapped h-[80vh] overflow-y-auto snap-y snap-mandatory max-w-3xl mx-auto">
+    {% if is_preview %}
+        <p class="help-text text-center mb-2">Preview: this year is not published yet. Only you can see it.</p>
+    {% endif %}
+
+    <section class="snap-start min-h-[80vh] flex flex-col justify-center items-center text-center p-6">
+        <p class="help-text uppercase tracking-widest">Year in Review</p>
+        <h1 class="text-6xl font-bold my-4">{{ review.year }}</h1>
+        <p class="text-xl">Here's what happened. Scroll down.</p>
+    </section>
+
+    {% if core.total_posts %}
+    <section class="snap-start min-h-[80vh] flex flex-col justify-center items-center text-center p-6">
+        <p class="help-text uppercase tracking-widest">Posts</p>
+        <p class="text-7xl font-bold my-4">{{ core.total_posts }}</p>
+        <ul class="text-lg">
+            {% for kind, total in core.posts_per_kind.items %}
+                <li>{{ total }} {{ kind }}{{ total|pluralize }}</li>
+            {% endfor %}
+        </ul>
+    </section>
+
+    <section class="snap-start min-h-[80vh] flex flex-col justify-center items-center text-center p-6">
+        <p class="help-text uppercase tracking-widest">Words written</p>
+        <p class="text-7xl font-bold my-4">{{ core.total_words }}</p>
+        {% if core.longest_post %}
+            <p class="text-lg">The longest was <a href="{{ core.longest_post.post.url }}" class="underline">{{ core.longest_post.post.title }}</a>, at {{ core.longest_post.words }} word{{ core.longest_post.words|pluralize }}.</p>
+        {% endif %}
+    </section>
+
+    {% if core.busiest_month %}
+    <section class="snap-start min-h-[80vh] flex flex-col justify-center items-center text-center p-6">
+        <p class="help-text uppercase tracking-widest">Busiest month</p>
+        <p class="text-7xl font-bold my-4">{{ core.busiest_month.month|date:"F" }}</p>
+        <p class="text-lg">{{ core.busiest_month.posts }} post{{ core.busiest_month.posts|pluralize }}</p>
+    </section>
+    {% endif %}
+
+    <section class="snap-start min-h-[80vh] flex flex-col justify-center items-center text-center p-6">
+        <p class="help-text uppercase tracking-widest">First and last</p>
+        <p class="text-lg my-2">It started on {{ core.first_post.dt_published|date:"F j" }} with <a href="{{ core.first_post.url }}" class="underline">{{ core.first_post.title }}</a>.</p>
+        <p class="text-lg my-2">It ended on {{ core.last_post.dt_published|date:"F j" }} with <a href="{{ core.last_post.url }}" class="underline">{{ core.last_post.title }}</a>.</p>
+    </section>
+    {% endif %}
+
+    {% if core.checkins.checkins %}
+    <section class="snap-start min-h-[80vh] flex flex-col justify-center items-center text-center p-6">
+        <p class="help-text uppercase tracking-widest">Check-ins</p>
+        <p class="text-7xl font-bold my-4">{{ core.checkins.checkins|floatformat:"0g" }}</p>
+        <p class="text-lg">at {{ core.checkins.venues }} place{{ core.checkins.venues|pluralize }}{% if core.checkins.new_venues %}, {{ core.checkins.new_venues }} of them new to you{% endif %}</p>
+        {% if core.checkins.cities %}
+            <p class="text-lg">in {{ core.checkins.cities }} cit{{ core.checkins.cities|pluralize:"y,ies" }}{% if core.checkins.countries > 1 %} across {{ core.checkins.countries }} countries{% endif %}</p>
+        {% endif %}
+    </section>
+    {% endif %}
+
+    {% if core.regular_venues %}
+    <section class="snap-start min-h-[80vh] flex flex-col justify-center items-center text-center p-6">
+        <p class="help-text uppercase tracking-widest">Your regular</p>
+        {% with top=core.regular_venues.0 %}
+            {% if top.photo %}
+                <img src="{% url 'public:get_media' top.photo %}?s=640&f=image/webp" alt="{{ top.name }}" loading="lazy" class="w-full max-w-sm h-56 object-cover rounded mt-4">
+            {% endif %}
+            <p class="text-5xl font-bold my-4">{{ top.name }}</p>
+            <p class="text-lg">{{ top.visits }} visits{% if top.locality %} in {{ top.locality }}{% endif %}</p>
+        {% endwith %}
+        {% if core.regular_venues|length > 1 %}
+            <p class="help-text mt-4">Runners-up</p>
+            <ul class="text-lg">
+                {% for venue in core.regular_venues|slice:"1:" %}
+                    <li>{{ venue.name }} ({{ venue.visits }})</li>
+                {% endfor %}
+            </ul>
+        {% endif %}
+    </section>
+    {% endif %}
+
+    {% if core.furthest_checkin %}
+    {% with furthest=core.furthest_checkin %}
+    <section class="snap-start min-h-[80vh] flex flex-col justify-center items-center text-center p-6">
+        <p class="help-text uppercase tracking-widest">Furthest from home</p>
+        <p class="text-7xl font-bold my-4">{{ furthest.km|floatformat:"0g" }} km</p>
+        <p class="text-lg">{{ furthest.name }}{% if furthest.place %}, {{ furthest.place }}{% endif %}</p>
+        <p class="help-text">from {{ furthest.start.name }}</p>
+        {% if furthest.photo %}
+            <img src="{% url 'public:get_media' furthest.photo %}?s=640&f=image/webp" alt="{{ furthest.name }}" loading="lazy" class="w-full max-w-sm h-40 object-cover rounded mt-4">
+        {% endif %}
+        {{ furthest_map|json_script:"wrapped-furthest-map" }}
+        <div class="w-full h-64 mt-4 rounded" data-controller="year-in-review-map" data-year-in-review-map-source-value="wrapped-furthest-map"></div>
+    </section>
+    {% endwith %}
+    {% endif %}
+
+    {% if core.checkin_distance_km >= 1 %}
+    <section class="snap-start min-h-[80vh] flex flex-col justify-center items-center text-center p-6">
+        <p class="help-text uppercase tracking-widest">Distance between check-ins</p>
+        <p class="text-7xl font-bold my-4">{{ core.checkin_distance_km|floatformat:"0g" }} km</p>
+        {% if core.times_around_the_world >= 1 %}
+            <p class="text-lg">That's {{ core.times_around_the_world|floatformat:1 }} times around the world.</p>
+        {% else %}
+            <p class="text-lg">That's {% widthratio core.checkin_distance_km 40075 100 %}% of the way around the world.</p>
+        {% endif %}
+        <p class="help-text">As the crow flies, from one check-in to the next.</p>
+    </section>
+    {% endif %}
+
+    {% if core.favorite_weekday %}
+    <section class="snap-start min-h-[80vh] flex flex-col justify-center items-center text-center p-6">
+        <p class="help-text uppercase tracking-widest">Favorite day out</p>
+        <p class="text-7xl font-bold my-4">{{ core.favorite_weekday.weekday }}</p>
+        <p class="text-lg">{{ core.favorite_weekday.checkins }} check-in{{ core.favorite_weekday.checkins|pluralize }} on a {{ core.favorite_weekday.weekday }}</p>
+    </section>
+    {% endif %}
+
+    {% if core.checkin_photos %}
+    <section class="snap-start min-h-[80vh] flex flex-col justify-center items-center text-center p-6">
+        <p class="help-text uppercase tracking-widest">Snapshots</p>
+        <p class="text-lg my-2">{{ core.checkin_photo_count }} photo{{ core.checkin_photo_count|pluralize }} from your check-ins</p>
+        <ul class="grid grid-cols-3 gap-1 w-full max-w-md">
+            {% for photo in core.checkin_photos %}
+                <li>
+                    <a href="{{ photo.post_url }}" title="{{ photo.name }}, {{ photo.dt_published|date:'F j' }}">
+                        <img src="{% url 'public:get_media' photo.uuid %}?s=320&f=image/webp" alt="{{ photo.name }}" loading="lazy" class="w-full aspect-square object-cover rounded">
+                    </a>
+                </li>
+            {% endfor %}
+        </ul>
+    </section>
+    {% endif %}
+
+    {% if core.places %}
+    <section class="snap-start min-h-[80vh] flex flex-col justify-center items-center text-center p-6">
+        <p class="help-text uppercase tracking-widest">Where you checked in</p>
+        {% if core.checkin_map_points %}
+            {{ checkin_map|json_script:"wrapped-checkin-map" }}
+            <div class="w-full h-72 my-4 rounded" data-controller="year-in-review-map" data-year-in-review-map-source-value="wrapped-checkin-map"></div>
+        {% endif %}
+        <ul class="text-lg">
+            {% for place in core.places|slice:":5" %}
+                <li>{{ place.locality|default:place.region }}{% if place.country_name %}, {{ place.country_name }}{% endif %}</li>
+            {% endfor %}
+        </ul>
+        {% if core.places|length > 5 %}<p class="help-text">and {{ core.places|length|add:"-5" }} more</p>{% endif %}
+    </section>
+    {% endif %}
+
+    {% if core.trips %}
+    <section class="snap-start min-h-[80vh] flex flex-col justify-center items-center text-center p-6">
+        <p class="help-text uppercase tracking-widest">Trips</p>
+        <p class="text-7xl font-bold my-4">{{ core.trips|length }}</p>
+        <ul class="text-lg">
+            {% for trip in core.trips %}
+                <li><a href="{{ trip.url }}" class="underline">{{ trip.name }}</a></li>
+            {% endfor %}
+        </ul>
+    </section>
+    {% endif %}
+
+    {% if core.photos %}
+    <section class="snap-start min-h-[80vh] flex flex-col justify-center items-center text-center p-6">
+        <p class="help-text uppercase tracking-widest">Photos shared</p>
+        <p class="text-7xl font-bold my-4">{{ core.photos }}</p>
+    </section>
+    {% endif %}
+
+    {% for section in review.sections %}
+    <section class="snap-start min-h-[80vh] flex flex-col justify-center items-center text-center p-6">
+        <p class="help-text uppercase tracking-widest">{{ section.title }}</p>
+        <dl class="grid grid-cols-2 gap-4 my-4">
+            {% for stat in section.stats %}
+                <div>
+                    <dd class="text-4xl font-bold">{{ stat.value }}</dd>
+                    <dt class="text-lg">{{ stat.label }}</dt>
+                    {% if stat.detail %}<p class="help-text">{{ stat.detail }}</p>{% endif %}
+                </div>
+            {% endfor %}
+        </dl>
+        {% if section.html %}{{ section.html|safe }}{% endif %}
+    </section>
+    {% endfor %}
+</div>
+{% endwith %}
+{% endblock %}

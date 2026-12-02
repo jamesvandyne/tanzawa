@@ -1,0 +1,11 @@
+<figure class="w-full max-w-xl mt-4">
+    <figcaption class="help-text mb-2">Kilometers per month</figcaption>
+    <div class="flex items-end gap-1" style="height: 8rem;">
+        {% for month in months %}
+            <div class="flex-1 bg-secondary-600 rounded-t" style="height: {{ month.percent }}%;" title="{{ month.label }}: {{ month.kms|floatformat:1 }} km"></div>
+        {% endfor %}
+    </div>
+    <div class="flex gap-1 help-text">
+        {% for month in months %}<span class="flex-1 text-center">{{ month.label|slice:":1" }}</span>{% endfor %}
+    </div>
+</figure>
