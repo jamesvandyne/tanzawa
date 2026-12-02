@@ -41,6 +41,20 @@ def get_public_posts_for_user(
     )
 
 
+def get_visible_published_posts(user_id: int | None) -> QuerySet[post_models.TPost]:
+    """
+    Published posts the user may see. Unlisted posts are hidden from anonymous visitors only.
+
+    Unlike get_public_posts_for_user, a logged-in author still sees their unlisted posts.
+    """
+    posts = post_models.TPost.objects.visible_for_user(user_id=user_id).filter(
+        m_post_status__key=MPostStatuses.published,
+    )
+    if not user_id:
+        posts = posts.exclude(visibility=Visibility.UNLISTED)
+    return posts
+
+
 def get_last_post_with_location(
     user: auth_models.User | None,
     stream: stream_models.MStream | None = None,
