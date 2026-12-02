@@ -43,11 +43,22 @@ def create_moderation_record_for_webmention(webmention: webmention_models.WebMen
         )
 
 
+def has_post_for_url(url: str) -> bool:
+    """
+    Determine if a url refers to a post, including by its path before it was imported from WordPress.
+    """
+    return _determine_post_for_url(url) is not None
+
+
 def _get_post_by_uuid(url: str) -> TPost | None:
     """
     Return a post by extracting a uuid from its url.
     """
-    uuid = extract_uuid_from_url(url)
+    try:
+        uuid = extract_uuid_from_url(url)
+    except ValueError:
+        return None
+
     try:
         return post_queries.get_t_post_by_uuid(uuid)
     except (exceptions.ValidationError, post_models.TPost.DoesNotExist):
@@ -124,7 +135,8 @@ def _extract_microformat_data(*, webmention: webmention_models.WebMentionRespons
         webmention.source,
         [webmention.response_to],
     )
-    return mf_data
+    # Sources without an h-entry have no data, but still need a moderation record.
+    return mf_data or {}
 
 
 def _find_a_tags(e_content: str) -> list[str]:
