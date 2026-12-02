@@ -273,6 +273,35 @@ class TestCheckinStats:
             queries.MapPoint(name="Cafe Lisboa", lat=LISBON[1], lon=LISBON[0], visits=1),
         ]
 
+    def test_checkin_photos_spread_through_the_year(self, checkin, factory):
+        files = []
+        for month in range(1, 13):
+            post = checkin(_at(month), f"Cafe {month}", "Tokyo")
+            files.append(factory.File(posts=[post]))
+        note_post = factory.StatusEntry(t_post__dt_published=_at(6)).t_post
+        factory.File(posts=[note_post])
+
+        photos, total = queries.checkin_photos(2025, None, limit=4)
+
+        assert total == 12
+        assert [photo.uuid for photo in photos] == [files[i].uuid for i in (0, 4, 7, 11)]
+        assert photos[0].name == "Cafe 1"
+
+    def test_private_checkin_photos_hidden_from_anonymous(self, checkin, factory):
+        factory.File(posts=[checkin(_at(1), "Secret", "Tokyo", visibility=constants.Visibility.PRIVATE)])
+
+        assert queries.checkin_photos(2025, None) == ([], 0)
+
+    def test_regular_and_furthest_get_latest_photo(self, checkin, factory):
+        checkin(_at(1), "Blue Bottle", "Tokyo")
+        first = factory.File(posts=[checkin(_at(2), "Blue Bottle", "Tokyo")])
+        latest = factory.File(posts=[checkin(_at(3), "Blue Bottle", "Tokyo")])
+        lisbon = factory.File(posts=[checkin(_at(4), "Cafe Lisboa", "Lisbon", "Portugal", lon_lat=LISBON)])
+
+        assert first.uuid != latest.uuid
+        assert queries.regular_venues(2025, None)[0].photo == latest.uuid
+        assert queries.furthest_checkin(2025, None).photo == lisbon.uuid
+
     def test_favorite_weekday(self, checkin):
         # 2025-03-01 and 2025-03-08 are Saturdays; 2025-03-03 is a Monday.
         checkin(_at(3, day=1), "A", "Tokyo")

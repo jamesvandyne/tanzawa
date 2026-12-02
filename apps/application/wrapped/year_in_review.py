@@ -26,6 +26,8 @@ class CoreStats:
     furthest_checkin: queries.FurthestCheckin | None
     favorite_weekday: queries.FavoriteWeekday | None
     checkin_map_points: list[queries.MapPoint]
+    checkin_photos: list[queries.CheckinPhoto]
+    checkin_photo_count: int
     trips: list[queries.TripSummary]
     photos: int
 
@@ -46,6 +48,7 @@ class YearInReview:
 
 
 def _core_stats(year: int, user_id: int | None) -> CoreStats:
+    checkin_photos, checkin_photo_count = queries.checkin_photos(year, user_id)
     return CoreStats(
         total_posts=queries.total_posts(year, user_id),
         posts_per_kind=queries.posts_per_kind(year, user_id),
@@ -61,6 +64,8 @@ def _core_stats(year: int, user_id: int | None) -> CoreStats:
         furthest_checkin=queries.furthest_checkin(year, user_id),
         favorite_weekday=queries.favorite_weekday(year, user_id),
         checkin_map_points=queries.checkin_map_points(year, user_id),
+        checkin_photos=checkin_photos,
+        checkin_photo_count=checkin_photo_count,
         trips=queries.trips(year, user_id),
         photos=queries.photo_count(year, user_id),
     )

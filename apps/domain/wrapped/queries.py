@@ -10,6 +10,7 @@ import collections
 import dataclasses
 import datetime
 import math
+import uuid
 
 from django.db import models
 from django.utils import html, timezone
@@ -180,6 +181,8 @@ class VenueVisits:
     name: str
     locality: str
     visits: int
+    # The most recent photo taken at the venue that year.
+    photo: uuid.UUID | None = None
 
 
 @dataclasses.dataclass(frozen=True)
@@ -199,6 +202,7 @@ class FurthestCheckin:
     lat: float
     # (lat, lon) pairs along the great circle from the start, as a plane would fly.
     arc: list[tuple[float, float]]
+    photo: uuid.UUID | None = None
 
 
 @dataclasses.dataclass(frozen=True)
@@ -209,6 +213,8 @@ class FavoriteWeekday:
 
 @dataclasses.dataclass(frozen=True)
 class _Checkin:
+    post_id: int
+    post_url: str
     name: str
     locality: str
     region: str
@@ -231,6 +237,8 @@ def _checkins(posts: models.QuerySet[post_models.TPost]) -> list[_Checkin]:
     )
     return [
         _Checkin(
+            post_id=row.t_entry.t_post_id,
+            post_url=row.t_entry.t_post.get_absolute_url(),
             name=row.name,
             locality=row.t_location.locality,
             region=row.t_location.region,
@@ -242,6 +250,30 @@ def _checkins(posts: models.QuerySet[post_models.TPost]) -> list[_Checkin]:
         )
         for row in rows
     ]
+
+
+def _photos_by_post(checkins: list[_Checkin]) -> dict[int, list[uuid.UUID]]:
+    """
+    Image uuids attached to each check-in's post, in the order they were added.
+    """
+    rows = (
+        file_models.TFilePost.objects.filter(
+            t_post_id__in=[checkin.post_id for checkin in checkins], t_file__mime_type__startswith="image/"
+        )
+        .order_by("pk")
+        .values_list("t_post_id", "t_file__uuid")
+    )
+    photos: dict[int, list[uuid.UUID]] = collections.defaultdict(list)
+    for post_id, file_uuid in rows:
+        photos[post_id].append(file_uuid)
+    return photos
+
+
+def _latest_photo(checkins: list[_Checkin], photos: dict[int, list[uuid.UUID]]) -> uuid.UUID | None:
+    for checkin in reversed(checkins):
+        if photos.get(checkin.post_id):
+            return photos[checkin.post_id][0]
+    return None
 
 
 def _haversine_km(lon1: float, lat1: float, lon2: float, lat2: float) -> float:
@@ -275,12 +307,18 @@ def regular_venues(year: int, user_id: int | None, limit: int = 3) -> list[Venue
     """
     The most visited venues of the year, most visits first. Only venues visited more than once count.
     """
-    counts = collections.Counter((c.name, c.locality) for c in _checkins(_posts_for_year(year, user_id)))
-    ranked = sorted(counts.items(), key=lambda item: (-item[1], item[0]))
+    checkins = _checkins(_posts_for_year(year, user_id))
+    counts = collections.Counter((c.name, c.locality) for c in checkins)
+    ranked = [item for item in sorted(counts.items(), key=lambda item: (-item[1], item[0]))[:limit] if item[1] > 1]
+    photos = _photos_by_post(checkins)
     return [
-        VenueVisits(name=name, locality=locality, visits=visits)
-        for (name, locality), visits in ranked[:limit]
-        if visits > 1
+        VenueVisits(
+            name=name,
+            locality=locality,
+            visits=visits,
+            photo=_latest_photo([c for c in checkins if (c.name, c.locality) == (name, locality)], photos),
+        )
+        for (name, locality), visits in ranked
     ]
 
 
@@ -348,6 +386,7 @@ def furthest_checkin(year: int, user_id: int | None) -> FurthestCheckin | None:
         lon=furthest.lon,
         lat=furthest.lat,
         arc=great_circle_arc(start, furthest.lon, furthest.lat),
+        photo=_latest_photo([c for c in checkins if c.name == furthest.name], _photos_by_post(checkins)),
     )
 
 
@@ -376,6 +415,31 @@ def checkin_map_points(year: int, user_id: int | None) -> list[MapPoint]:
         for name, visits in by_venue.items()
     ]
     return sorted(points, key=lambda point: (-point.visits, point.name))
+
+
+@dataclasses.dataclass(frozen=True)
+class CheckinPhoto:
+    uuid: uuid.UUID
+    post_url: str
+    name: str
+    dt_published: datetime.datetime
+
+
+def checkin_photos(year: int, user_id: int | None, limit: int = 9) -> tuple[list[CheckinPhoto], int]:
+    """
+    Up to ``limit`` photos from the year's check-ins, spread evenly through the year, and how many there were.
+    """
+    checkins = _checkins(_posts_for_year(year, user_id))
+    photos = _photos_by_post(checkins)
+    every = [
+        CheckinPhoto(uuid=file_uuid, post_url=c.post_url, name=c.name, dt_published=c.dt_published)
+        for c in checkins
+        for file_uuid in photos.get(c.post_id, [])
+    ]
+    if len(every) <= limit:
+        return every, len(every)
+    step = (len(every) - 1) / (limit - 1)
+    return [every[round(i * step)] for i in range(limit)], len(every)
 
 
 def favorite_weekday(year: int, user_id: int | None) -> FavoriteWeekday | None:

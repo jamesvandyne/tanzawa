@@ -62,6 +62,9 @@
     <section class="snap-start min-h-[80vh] flex flex-col justify-center items-center text-center p-6">
         <p class="help-text uppercase tracking-widest">Your regular</p>
         {% with top=core.regular_venues.0 %}
+            {% if top.photo %}
+                <img src="{% url 'public:get_media' top.photo %}?s=640&f=image/webp" alt="{{ top.name }}" loading="lazy" class="w-full max-w-sm h-56 object-cover rounded mt-4">
+            {% endif %}
             <p class="text-5xl font-bold my-4">{{ top.name }}</p>
             <p class="text-lg">{{ top.visits }} visits{% if top.locality %} in {{ top.locality }}{% endif %}</p>
         {% endwith %}
@@ -83,6 +86,9 @@
         <p class="text-7xl font-bold my-4">{{ furthest.km|floatformat:"0g" }} km</p>
         <p class="text-lg">{{ furthest.name }}{% if furthest.place %}, {{ furthest.place }}{% endif %}</p>
         <p class="help-text">from {{ furthest.start.name }}</p>
+        {% if furthest.photo %}
+            <img src="{% url 'public:get_media' furthest.photo %}?s=640&f=image/webp" alt="{{ furthest.name }}" loading="lazy" class="w-full max-w-sm h-40 object-cover rounded mt-4">
+        {% endif %}
         {{ furthest_map|json_script:"wrapped-furthest-map" }}
         <div class="w-full h-64 mt-4 rounded" data-controller="year-in-review-map" data-year-in-review-map-source-value="wrapped-furthest-map"></div>
     </section>
@@ -107,6 +113,22 @@
         <p class="help-text uppercase tracking-widest">Favorite day out</p>
         <p class="text-7xl font-bold my-4">{{ core.favorite_weekday.weekday }}</p>
         <p class="text-lg">{{ core.favorite_weekday.checkins }} check-in{{ core.favorite_weekday.checkins|pluralize }} on a {{ core.favorite_weekday.weekday }}</p>
+    </section>
+    {% endif %}
+
+    {% if core.checkin_photos %}
+    <section class="snap-start min-h-[80vh] flex flex-col justify-center items-center text-center p-6">
+        <p class="help-text uppercase tracking-widest">Snapshots</p>
+        <p class="text-lg my-2">{{ core.checkin_photo_count }} photo{{ core.checkin_photo_count|pluralize }} from your check-ins</p>
+        <ul class="grid grid-cols-3 gap-1 w-full max-w-md">
+            {% for photo in core.checkin_photos %}
+                <li>
+                    <a href="{{ photo.post_url }}" title="{{ photo.name }}, {{ photo.dt_published|date:'F j' }}">
+                        <img src="{% url 'public:get_media' photo.uuid %}?s=320&f=image/webp" alt="{{ photo.name }}" loading="lazy" class="w-full aspect-square object-cover rounded">
+                    </a>
+                </li>
+            {% endfor %}
+        </ul>
     </section>
     {% endif %}
 
