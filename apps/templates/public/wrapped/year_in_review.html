@@ -83,6 +83,8 @@
         <p class="text-7xl font-bold my-4">{{ furthest.km|floatformat:"0g" }} km</p>
         <p class="text-lg">{{ furthest.name }}{% if furthest.place %}, {{ furthest.place }}{% endif %}</p>
         <p class="help-text">from {{ furthest.start.name }}</p>
+        {{ furthest_map|json_script:"wrapped-furthest-map" }}
+        <div class="w-full h-64 mt-4 rounded" data-controller="year-in-review-map" data-year-in-review-map-source-value="wrapped-furthest-map"></div>
     </section>
     {% endwith %}
     {% endif %}

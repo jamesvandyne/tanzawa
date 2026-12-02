@@ -195,6 +195,10 @@ class FurthestCheckin:
     place: str
     start: StartPoint
     km: float
+    lon: float
+    lat: float
+    # (lat, lon) pairs along the great circle from the start, as a plane would fly.
+    arc: list[tuple[float, float]]
 
 
 @dataclasses.dataclass(frozen=True)
@@ -296,6 +300,34 @@ def start_point(year: int) -> StartPoint:
     return StartPoint(name=options.start_name, lon=options.start_longitude, lat=options.start_latitude)
 
 
+def _to_vector(lon: float, lat: float) -> tuple[float, float, float]:
+    lon, lat = math.radians(lon), math.radians(lat)
+    return math.cos(lat) * math.cos(lon), math.cos(lat) * math.sin(lon), math.sin(lat)
+
+
+def great_circle_arc(start: StartPoint, lon: float, lat: float, steps: int = 64) -> list[tuple[float, float]]:
+    """
+    Points along the shortest path over the globe, as (lat, lon).
+
+    Longitudes are unwrapped so the line crosses the antimeridian instead of jumping back across the map.
+    """
+    a, b = _to_vector(start.lon, start.lat), _to_vector(lon, lat)
+    omega = math.acos(max(-1.0, min(1.0, sum(x * y for x, y in zip(a, b)))))
+    if omega == 0:
+        return [(start.lat, start.lon), (lat, lon)]
+    points: list[tuple[float, float]] = []
+    previous_lon = start.lon
+    for step in range(steps + 1):
+        t = step / steps
+        wa, wb = math.sin((1 - t) * omega) / math.sin(omega), math.sin(t * omega) / math.sin(omega)
+        x, y, z = (wa * p + wb * q for p, q in zip(a, b))
+        point_lon = math.degrees(math.atan2(y, x))
+        point_lon += 360 * round((previous_lon - point_lon) / 360)
+        previous_lon = point_lon
+        points.append((math.degrees(math.atan2(z, math.hypot(x, y))), point_lon))
+    return points
+
+
 def furthest_checkin(year: int, user_id: int | None) -> FurthestCheckin | None:
     """
     The check-in furthest from the year's start point.
@@ -308,7 +340,15 @@ def furthest_checkin(year: int, user_id: int | None) -> FurthestCheckin | None:
     if km < FURTHEST_MIN_KM:
         return None
     place = ", ".join(filter(None, [furthest.locality or furthest.region, furthest.country_name]))
-    return FurthestCheckin(name=furthest.name, place=place, start=start, km=km)
+    return FurthestCheckin(
+        name=furthest.name,
+        place=place,
+        start=start,
+        km=km,
+        lon=furthest.lon,
+        lat=furthest.lat,
+        arc=great_circle_arc(start, furthest.lon, furthest.lat),
+    )
 
 
 def favorite_weekday(year: int, user_id: int | None) -> FavoriteWeekday | None:

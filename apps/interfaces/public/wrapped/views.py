@@ -5,6 +5,13 @@ from application.wrapped import year_in_review as year_in_review_app
 from domain.wrapped import queries
 
 
+def _furthest_map(review: year_in_review_app.YearInReview) -> dict | None:
+    furthest = review.core.furthest_checkin
+    if furthest is None:
+        return None
+    return {"arc": furthest.arc, "start": {"name": furthest.start.name}, "end": {"name": furthest.name}}
+
+
 def year_in_review(request: http.HttpRequest, year: int) -> http.HttpResponse:
     # Logged-in authors can preview any year; visitors only see published years.
     if not request.user.is_authenticated and not queries.is_year_public(year):
@@ -15,6 +22,7 @@ def year_in_review(request: http.HttpRequest, year: int) -> http.HttpResponse:
         raise http.Http404("Nothing was posted this year")
     context = {
         "review": review,
+        "furthest_map": _furthest_map(review),
         "is_preview": not queries.is_year_public(year),
         "selected": ["wrapped"],
         "title": f"{year} in Review",

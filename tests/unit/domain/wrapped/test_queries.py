@@ -232,6 +232,8 @@ class TestCheckinStats:
         assert furthest.place == "Lisbon, Portugal"
         assert furthest.start.name == "Haneda Airport"
         assert furthest.km == pytest.approx(11_170, rel=0.01)
+        assert furthest.arc[0] == pytest.approx((35.5494, 139.7798))
+        assert furthest.arc[-1] == pytest.approx((LISBON[1], LISBON[0]))
 
     def test_furthest_from_the_years_start_point(self, checkin, factory):
         factory.YearInReview(year=2025, start_name="Lisbon Airport", start_latitude=38.7742, start_longitude=-9.1342)
@@ -249,6 +251,17 @@ class TestCheckinStats:
         checkin(_at(2), "B", "Tokyo")
 
         assert queries.furthest_checkin(2025, None) is None
+
+    def test_arc_crosses_the_antimeridian_without_jumping(self):
+        haneda = queries.StartPoint(name="Haneda", lon=139.7798, lat=35.5494)
+
+        arc = queries.great_circle_arc(haneda, -118.4085, 33.9416)
+
+        longitudes = [lon for _, lon in arc]
+        assert all(b > a for a, b in zip(longitudes, longitudes[1:]))
+        assert longitudes[-1] == pytest.approx(360 - 118.4085)
+        # A plane flies north of the straight line on the map.
+        assert max(lat for lat, _ in arc) > 45
 
     def test_favorite_weekday(self, checkin):
         # 2025-03-01 and 2025-03-08 are Saturdays; 2025-03-03 is a Monday.
