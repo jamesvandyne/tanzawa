@@ -33,3 +33,48 @@ class TestGetVisiblePublishedPosts:
             posts[constants.Visibility.UNLISTED],
             posts[constants.Visibility.PRIVATE],
         }
+
+
+@pytest.mark.django_db
+class TestGetClusterMapCheckins:
+    @pytest.fixture(autouse=True)
+    def frozen_now(self, time_machine):
+        time_machine.move_to(datetime.datetime(2026, 6, 1, tzinfo=datetime.UTC), tick=False)
+
+    @pytest.fixture
+    def author(self, factory):
+        return factory.User()
+
+    @pytest.fixture
+    def checkins(self, factory, author):
+        return {
+            visibility: factory.CheckinEntry(t_post__p_author=author, t_post__visibility=visibility).t_post
+            for visibility in constants.Visibility
+        }
+
+    @pytest.fixture
+    def note(self, factory, author):
+        return factory.PublishedNotePost(p_author=author)
+
+    def test_anonymous_sees_only_public_checkins(self, checkins, note):
+        assert {checkin.uuid for checkin in queries.get_cluster_map_checkins(None)} == {
+            checkins[constants.Visibility.PUBLIC].uuid
+        }
+
+    def test_author_sees_unlisted_and_private_checkins(self, checkins, note, author):
+        assert {checkin.uuid for checkin in queries.get_cluster_map_checkins(author)} == {
+            checkins[constants.Visibility.PUBLIC].uuid,
+            checkins[constants.Visibility.UNLISTED].uuid,
+            checkins[constants.Visibility.PRIVATE].uuid,
+        }
+
+    def test_returns_name_and_point(self, checkins):
+        t_post = checkins[constants.Visibility.PUBLIC]
+
+        assert queries.get_cluster_map_checkins(None) == [
+            queries.ClusterMapCheckin(
+                uuid=t_post.uuid,
+                name=t_post.ref_t_entry.t_checkin.name,
+                point=t_post.ref_t_entry.t_location.point,
+            )
+        ]
