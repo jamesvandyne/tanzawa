@@ -105,14 +105,10 @@ def _visible_checkins(user: auth_models.User | auth_models.AnonymousUser | None)
     Published checkins with a location that the user may see. Unlisted ones are hidden from anonymous visitors.
     """
     user_id = user.id if user and user.is_authenticated else None
-    posts = post_models.TPost.objects.visible_for_user(user_id=user_id).filter(
-        m_post_status__key=MPostStatuses.published,
+    return get_visible_published_posts(user_id).filter(
         m_post_kind__key=MPostKinds.checkin,
         ref_t_entry__t_location__isnull=False,
     )
-    if not user_id:
-        posts = posts.exclude(visibility=Visibility.UNLISTED)
-    return posts
 
 
 @dataclasses.dataclass(frozen=True)
