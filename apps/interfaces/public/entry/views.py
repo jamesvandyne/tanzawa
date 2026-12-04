@@ -6,18 +6,17 @@ from meta import views as meta_views
 from taggit import models as taggit_models
 
 from application import entry as entry_application
-from data.entry import models as entry_models
-from data.indieweb.constants import MPostKinds, MPostStatuses
+from data.indieweb.constants import MPostKinds
 from data.post import models as post_models
 from data.streams.models import MStream
+from domain.posts import queries as post_queries
 
 from . import forms
 
 
 def status_detail(request, uuid):
     t_post: post_models.TPost = get_object_or_404(
-        post_models.TPost.objects.visible_for_user(request.user.id)
-        .filter(m_post_status__key=MPostStatuses.published)
+        post_queries.get_permalink_posts(request.user.id)
         .select_related(
             "m_post_kind",
             "ref_t_entry",
@@ -66,7 +65,7 @@ class Bookmarks(generic.ListView):
 
     def _get_base_queryset(self):
         return (
-            entry_models.TEntry.objects.visible_for_user(self.request.user.id)
+            post_queries.get_listed_entries(self.request.user.id)
             .select_related(
                 "t_post",
                 "t_post__m_post_kind",
@@ -74,9 +73,7 @@ class Bookmarks(generic.ListView):
                 "t_location",
                 "t_bookmark",
             )
-            .filter(t_post__m_post_status__key=MPostStatuses.published)
             .filter(t_post__m_post_kind__key=MPostKinds.bookmark)
-            .exclude(t_post__visibility=post_models.Visibility.UNLISTED)
             .order_by("-t_post__dt_published")
             .distinct()
         )

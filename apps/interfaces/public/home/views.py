@@ -3,9 +3,7 @@ from django.db.models import Count, Q
 from django.utils import timezone
 from django.views.generic import ListView, TemplateView
 
-from core.constants import Visibility
-from data.entry.models import TEntry
-from data.indieweb.constants import MPostKinds, MPostStatuses
+from data.indieweb.constants import MPostKinds
 from data.post.models import MPostKind
 from data.streams.models import MStream
 from domain.files import queries as file_queries
@@ -20,7 +18,7 @@ class BlogListView(ListView):
 
     def get_queryset(self):
         return (
-            TEntry.objects.visible_for_user(self.request.user.id)
+            post_queries.get_listed_entries(self.request.user.id)
             .select_related(
                 "t_post",
                 "t_post__m_post_kind",
@@ -30,8 +28,6 @@ class BlogListView(ListView):
                 "t_reply",
                 "t_checkin",
             )
-            .filter(t_post__m_post_status__key=MPostStatuses.published)
-            .exclude(t_post__visibility=Visibility.UNLISTED)
             .annotate(
                 interaction_count=Count(
                     "t_post__ref_t_webmention",
