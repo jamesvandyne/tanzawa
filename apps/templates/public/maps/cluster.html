@@ -10,12 +10,12 @@
              data-cluster-map-target="map"
         ></div>
         <ul class="hidden">
-            {% for t_post_dict in t_posts %}
+            {% for checkin in checkins %}
             <li data-cluster-map-target="entry"
-                data-lat="{{ t_post_dict.ref_t_entry__t_location__point.y }}"
-                data-lon="{{ t_post_dict.ref_t_entry__t_location__point.x }}"
-                data-name="{{ t_post_dict.ref_t_entry__t_checkin__name }}"
-                data-bookmark="{% url 'public:post_detail' t_post_dict.uuid %}"
+                data-lat="{{ checkin.point.y }}"
+                data-lon="{{ checkin.point.x }}"
+                data-name="{{ checkin.name }}"
+                data-bookmark="{% url 'public:post_detail' checkin.uuid %}"
             ></li>
             {% endfor %}
         </ul>

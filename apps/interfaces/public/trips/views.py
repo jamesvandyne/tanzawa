@@ -1,9 +1,6 @@
 from django.shortcuts import get_object_or_404, render
 from django.views.generic import ListView
 
-from core.constants import Visibility
-from data.indieweb.constants import MPostStatuses
-from data.post.models import TPost
 from data.streams.models import MStream
 from data.trips.models import TTrip
 from domain.trips import queries
@@ -25,21 +22,7 @@ def trip_detail(request, uuid):
         ),
         uuid=uuid,
     )
-    posts = (
-        TPost.objects.visible_for_user(request.user.id)
-        .filter(m_post_status__key=MPostStatuses.published, trips=t_trip)
-        .select_related(
-            "m_post_kind",
-            "ref_t_entry",
-            "ref_t_entry__t_reply",
-            "ref_t_entry__t_bookmark",
-            "ref_t_entry__t_checkin",
-            "ref_t_entry__t_location",
-        )
-    )
-    if not request.user.is_authenticated:
-        posts = posts.exclude(visibility=Visibility.UNLISTED)
-    posts = posts.order_by("dt_published")
+    posts = queries.get_visible_posts_for_trip(t_trip, user_id=request.user.id)
     context = {"t_trip": t_trip, "t_posts": posts, "selected": ["trips"], "title": t_trip.name}
     return render(request, "public/trips/trip_detail.html", context=context)
 

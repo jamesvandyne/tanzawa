@@ -1,7 +1,9 @@
 import dataclasses
 import datetime
+import uuid as uuid_lib
 
 from django.contrib.auth import models as auth_models
+from django.contrib.gis import geos
 from django.db.models import Count, Max, Min, Q, QuerySet
 from django.utils import timezone
 
@@ -100,19 +102,35 @@ def get_checkins_on_day(
     )
 
 
+@dataclasses.dataclass(frozen=True)
+class ClusterMapCheckin:
+    uuid: uuid_lib.UUID
+    name: str | None
+    point: geos.Point | None
+
+
+def get_cluster_map_checkins(user: auth_models.User | auth_models.AnonymousUser | None) -> list[ClusterMapCheckin]:
+    """
+    Get the uuid, venue name and point of every published checkin the user may see.
+    """
+    user_id = user.id if user and user.is_authenticated else None
+    rows = (
+        get_visible_published_posts(user_id)
+        .filter(m_post_kind__key=MPostKinds.checkin)
+        .values_list("uuid", "ref_t_entry__t_checkin__name", "ref_t_entry__t_location__point")
+    )
+    return [ClusterMapCheckin(uuid=post_uuid, name=name, point=point) for post_uuid, name, point in rows]
+
+
 def _visible_checkins(user: auth_models.User | auth_models.AnonymousUser | None) -> QuerySet[post_models.TPost]:
     """
     Published checkins with a location that the user may see. Unlisted ones are hidden from anonymous visitors.
     """
     user_id = user.id if user and user.is_authenticated else None
-    posts = post_models.TPost.objects.visible_for_user(user_id=user_id).filter(
-        m_post_status__key=MPostStatuses.published,
+    return get_visible_published_posts(user_id).filter(
         m_post_kind__key=MPostKinds.checkin,
         ref_t_entry__t_location__isnull=False,
     )
-    if not user_id:
-        posts = posts.exclude(visibility=Visibility.UNLISTED)
-    return posts
 
 
 @dataclasses.dataclass(frozen=True)

@@ -8,8 +8,8 @@ from PIL import Image, UnidentifiedImageError
 from core.constants import Visibility
 from data.files import constants as file_constants
 from data.files import models as file_models
-from data.indieweb.constants import MPostStatuses
 from data.post import models as post_models
+from domain.posts import queries as post_queries
 
 
 def get_public_photos(limit: int = 10) -> QuerySet[file_models.TFile]:
@@ -48,13 +48,10 @@ def _visible_posts_with_photo_location(
     Published posts with a photo and a location that the user may see, newest first.
     """
     user_id = user.id if user and user.is_authenticated else None
-    posts = post_models.TPost.objects.visible_for_user(user_id=user_id).filter(
-        m_post_status__key=MPostStatuses.published,
+    posts = post_queries.get_visible_published_posts(user_id).filter(
         ref_t_entry__t_location__isnull=False,
         files__mime_type__startswith="image",
     )
-    if not user_id:
-        posts = posts.exclude(visibility=Visibility.UNLISTED)
     return (
         posts.distinct().select_related("ref_t_entry__t_location", "ref_t_entry__t_checkin").order_by("-dt_published")
     )
