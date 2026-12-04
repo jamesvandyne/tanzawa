@@ -40,3 +40,5 @@ fly.toml
 # Uploaded media, Claude Code state
 micropub_media/
 .claude/
+# Local planning notes and tickets
+.scratch/
