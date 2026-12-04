@@ -3,10 +3,8 @@ from django.contrib.gis.measure import D
 from django.db.models import Count, Q
 from django.views.generic import ListView
 
-from core.constants import Visibility
-from data.entry.models import TEntry
-from data.indieweb.constants import MPostStatuses
 from data.streams.models import MStream
+from domain.posts import queries as post_queries
 from interfaces.public.search.forms import SearchForm
 
 
@@ -25,8 +23,7 @@ class SearchView(ListView):
 
     def get_queryset(self):
         qs = (
-            TEntry.objects.visible_for_user(self.request.user.id)
-            .exclude(t_post__visibility=Visibility.UNLISTED)
+            post_queries.get_listed_entries(self.request.user.id)
             .select_related(
                 "t_post",
                 "t_post__m_post_kind",
@@ -36,7 +33,6 @@ class SearchView(ListView):
                 "t_reply",
                 "t_checkin",
             )
-            .filter(t_post__m_post_status__key=MPostStatuses.published)
             .annotate(
                 interaction_count=Count(
                     "t_post__ref_t_webmention",

@@ -35,7 +35,7 @@ class TripListView(ListView):
 
     def get_context_data(self, *args, **kwargs):
         context = super().get_context_data(*args, nav="trips", **kwargs)
-        t_location_points = queries.get_points_for_trips(trips=context["object_list"])
+        t_location_points = queries.get_points_for_trips(trips=context["object_list"], user_id=self.request.user.id)
         context.update(
             {
                 "selected": ["trips"],

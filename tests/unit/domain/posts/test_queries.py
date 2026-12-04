@@ -78,3 +78,51 @@ class TestGetClusterMapCheckins:
                 point=t_post.ref_t_entry.t_location.point,
             )
         ]
+
+
+@pytest.mark.django_db
+class TestFutureDatedPosts:
+    NOW = datetime.datetime(2026, 6, 1, tzinfo=datetime.UTC)
+
+    @pytest.fixture(autouse=True)
+    def frozen_now(self, time_machine):
+        time_machine.move_to(self.NOW, tick=False)
+
+    @pytest.fixture
+    def author(self, factory):
+        return factory.User()
+
+    @pytest.fixture
+    def live(self, factory, author):
+        return factory.StatusEntry(t_post__p_author=author, t_post__dt_published=self.NOW).t_post
+
+    @pytest.fixture
+    def future(self, factory, author):
+        return factory.StatusEntry(
+            t_post__p_author=author, t_post__dt_published=self.NOW + datetime.timedelta(seconds=1)
+        ).t_post
+
+    @pytest.mark.parametrize("as_author", [False, True])
+    def test_visible_published_posts_exclude_future_posts(self, live, future, author, as_author):
+        user_id = author.pk if as_author else None
+
+        assert set(queries.get_visible_published_posts(user_id)) == {live}
+
+    @pytest.mark.parametrize("as_author", [False, True])
+    def test_public_posts_exclude_future_posts(self, live, future, author, as_author):
+        assert set(queries.get_public_posts_for_user(author if as_author else None)) == {live}
+
+    @pytest.mark.parametrize("as_author", [False, True])
+    def test_listed_entries_exclude_future_and_unlisted_posts(self, factory, live, future, author, as_author):
+        factory.StatusEntry(t_post__p_author=author, t_post__visibility=constants.Visibility.UNLISTED)
+        factory.StatusEntry(t_post=factory.DraftNotePost(p_author=author))
+        user_id = author.pk if as_author else None
+
+        assert {entry.t_post for entry in queries.get_listed_entries(user_id)} == {live}
+
+    def test_permalink_posts_include_future_post_for_its_author_only(self, factory, live, future, author):
+        another_user = factory.User()
+
+        assert set(queries.get_permalink_posts(author.pk)) == {live, future}
+        assert set(queries.get_permalink_posts(another_user.pk)) == {live}
+        assert set(queries.get_permalink_posts(None)) == {live}

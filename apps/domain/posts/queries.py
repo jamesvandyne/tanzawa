@@ -8,9 +8,17 @@ from django.db.models import Count, Max, Min, Q, QuerySet
 from django.utils import timezone
 
 from core.constants import Visibility
+from data.entry import models as entry_models
 from data.indieweb.constants import MPostKinds, MPostStatuses
 from data.post import models as post_models
 from data.streams import models as stream_models
+
+
+def _live_posts(user_id: int | None) -> QuerySet[post_models.TPost]:
+    """
+    Published posts whose publish date has arrived, limited to those the user may see.
+    """
+    return post_models.TPost.objects.visible_for_user(user_id=user_id) & post_models.TPost.objects.published()
 
 
 def get_public_posts_for_user(
@@ -22,11 +30,9 @@ def get_public_posts_for_user(
     This function gets all visible posts for a user sorted in reverse chronological order.
     """
     user_id = user.id if user else None
-    posts = post_models.TPost.objects.visible_for_user(user_id=user_id)
+    posts = _live_posts(user_id)
     if stream:
-        posts = posts.filter(streams=stream, m_post_status__key=MPostStatuses.published)
-    else:
-        posts = posts.filter(m_post_status__key=MPostStatuses.published)
+        posts = posts.filter(streams=stream)
     if kinds:
         posts = posts.filter(m_post_kind__key__in=kinds)
     return (
@@ -45,15 +51,36 @@ def get_public_posts_for_user(
 
 def get_visible_published_posts(user_id: int | None) -> QuerySet[post_models.TPost]:
     """
-    Published posts the user may see. Unlisted posts are hidden from anonymous visitors only.
+    Live posts the user may see. Unlisted posts are hidden from anonymous visitors only.
 
     Unlike get_public_posts_for_user, a logged-in author still sees their unlisted posts.
     """
-    posts = post_models.TPost.objects.visible_for_user(user_id=user_id).filter(
-        m_post_status__key=MPostStatuses.published,
-    )
+    posts = _live_posts(user_id)
     if not user_id:
         posts = posts.exclude(visibility=Visibility.UNLISTED)
+    return posts
+
+
+def get_listed_entries(user_id: int | None) -> QuerySet[entry_models.TEntry]:
+    """
+    Entries of live posts that belong in public listings: never unlisted, never dated in the future.
+    """
+    return (
+        entry_models.TEntry.objects.visible_for_user(user_id)
+        .filter(t_post__in=post_models.TPost.objects.published())
+        .exclude(t_post__visibility=Visibility.UNLISTED)
+    )
+
+
+def get_permalink_posts(user_id: int | None) -> QuerySet[post_models.TPost]:
+    """
+    Posts the user may open by permalink: live posts, plus their own published posts dated in the future.
+    """
+    posts = _live_posts(user_id)
+    if user_id:
+        posts |= post_models.TPost.objects.visible_for_user(user_id=user_id).filter(
+            m_post_status__key=MPostStatuses.published, p_author_id=user_id
+        )
     return posts
 
 

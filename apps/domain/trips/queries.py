@@ -41,17 +41,17 @@ def get_visible_posts_for_trip(t_trip: trip_models.TTrip, user_id: int | None) -
     )
 
 
-def get_points_for_trips(trips: Iterable[trip_models.TTrip]) -> dict[int, list[Point]]:
+def get_points_for_trips(trips: Iterable[trip_models.TTrip], user_id: int | None) -> dict[int, list[Point]]:
     """
-    Get all publicly visible Points for the passed in trips.
+    Get the Points of the listed, live posts the user may see in the passed in trips.
 
     The results are grouped by trip.id.
     """
 
-    # Get all points associated with publicly visible posts.
+    visible_posts = post_queries.get_visible_published_posts(user_id).exclude(visibility=constants.Visibility.UNLISTED)
     locations = (
         entry_models.TLocation.objects.filter(t_entry__t_post__trips__in=trips)
-        .exclude(t_entry__t_post__visibility=constants.Visibility.UNLISTED)
+        .filter(t_entry__t_post__in=visible_posts)
         .annotate(trip_id=F("t_entry__t_post__trips__pk"))
         .values_list("trip_id", "point")
     )

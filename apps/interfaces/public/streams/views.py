@@ -3,10 +3,8 @@ from django.shortcuts import get_object_or_404
 from django.utils.functional import cached_property
 from django.views.generic import ListView
 
-from core.constants import Visibility
-from data.entry.models import TEntry
-from data.indieweb.constants import MPostStatuses
 from data.streams.models import MStream
+from domain.posts import queries as post_queries
 
 
 class StreamView(ListView):
@@ -19,8 +17,7 @@ class StreamView(ListView):
 
     def get_queryset(self):
         return (
-            TEntry.objects.visible_for_user(self.request.user.id)
-            .exclude(t_post__visibility=Visibility.UNLISTED)
+            post_queries.get_listed_entries(self.request.user.id)
             .select_related(
                 "t_post",
                 "t_post__m_post_kind",
@@ -31,7 +28,6 @@ class StreamView(ListView):
                 "t_checkin",
             )
             .filter(t_post__in=self.stream.posts.published())
-            .filter(t_post__m_post_status__key=MPostStatuses.published)
             .annotate(
                 interaction_count=Count(
                     "t_post__ref_t_webmention",
