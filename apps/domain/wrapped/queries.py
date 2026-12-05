@@ -163,6 +163,8 @@ def checkin_places(year: int, user_id: int | None) -> list[Place]:
 
 EARTH_RADIUS_KM = 6371.0
 EARTH_CIRCUMFERENCE_KM = 40075.0
+# The home page features last year's Year in Review from January 1 through this (month, day).
+FEATURED_UNTIL = (1, 31)
 # Below this, the furthest check-in is just across town and not worth a card.
 FURTHEST_MIN_KM = 50.0
 
@@ -518,3 +520,19 @@ def published_years(user_id: int | None) -> list[PublishedYear]:
         .datetimes("dt_published", "year", order="DESC", tzinfo=tz)
     )
     return [_published_year(year.year, user_id) for year in years]
+
+
+def featured_year(user_id: int | None) -> PublishedYear | None:
+    """
+    Return last year's Year in Review to feature on the home page, early in the new year.
+
+    Only while it is published and has posts the visitor can see.
+    """
+    today = timezone.localdate()
+    if (today.month, today.day) > FEATURED_UNTIL:
+        return None
+    year = today.year - 1
+    if not is_year_public(year):
+        return None
+    featured = _published_year(year, user_id)
+    return featured if featured.posts else None

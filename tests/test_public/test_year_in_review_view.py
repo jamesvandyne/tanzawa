@@ -121,3 +121,26 @@ class TestWrappedNav:
         response = client.get(reverse("public:maps"))
 
         assert f'href="{reverse("public:wrapped")}"' not in response.content.decode()
+
+
+@pytest.mark.django_db
+class TestHomeBanner:
+    @pytest.fixture
+    def published(self, factory):
+        factory.Settings(year_in_review_published_through=2025)
+        factory.StatusEntry(t_post__dt_published=datetime.datetime(2025, 3, 1, tzinfo=datetime.UTC))
+
+    def test_shown_in_january(self, client, published, time_machine):
+        time_machine.move_to(datetime.datetime(2026, 1, 10, tzinfo=datetime.UTC), tick=False)
+
+        response = client.get(reverse("public:home"))
+
+        assert "2025 in Review is here" in response.content.decode()
+        assert f'href="{reverse("public:year_in_review", args=[2025])}"' in response.content.decode()
+
+    def test_hidden_after_january(self, client, published, time_machine):
+        time_machine.move_to(datetime.datetime(2026, 2, 10, tzinfo=datetime.UTC), tick=False)
+
+        response = client.get(reverse("public:home"))
+
+        assert "in Review is here" not in response.content.decode()
