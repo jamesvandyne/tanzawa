@@ -107,3 +107,17 @@ class TestYearInReviewIndex:
         assert response.status_code == 200
         assert b"Nothing here yet" in response.content
 
+
+@pytest.mark.django_db
+class TestWrappedNav:
+    def test_shown_once_a_year_is_published(self, client, factory):
+        factory.Settings(year_in_review_published_through=2025)
+
+        response = client.get(reverse("public:maps"))
+
+        assert f'href="{reverse("public:wrapped")}"' in response.content.decode()
+
+    def test_hidden_until_a_year_is_published(self, client):
+        response = client.get(reverse("public:maps"))
+
+        assert f'href="{reverse("public:wrapped")}"' not in response.content.decode()

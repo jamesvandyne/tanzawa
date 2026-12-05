@@ -48,6 +48,9 @@
                     <a href="{% url "public:maps" %}" class="{% if 'maps' in selected %}border-b-4 border-secondary{% endif %} ml-2 leading-8 hidden md:inline-block"><span class="mr-1">🗺️</span><span>Maps</span></a>
                     <a href="{% url "public:blog" %}" class="{% if 'blog' in selected %}border-b-4 border-secondary{% endif %} ml-2 leading-8 hidden md:inline-block"><span class="mr-1">✏️️</span><span>Blog</span></a>
                     <a href="{% url "public:bookmarks" %}" class="{% if 'bookmarks' in selected %}border-b-4 border-secondary{% endif %} ml-2 leading-8 hidden md:inline-block"><span class="mr-1">🔗️️</span><span>Links</span></a>
+                    {% if request.settings.year_in_review_published_through %}
+                        <a href="{% url "public:wrapped" %}" class="{% if 'wrapped' in selected %}border-b-4 border-secondary{% endif %} ml-2 leading-8 hidden md:inline-block"><span class="mr-1">🎁</span><span>Wrapped</span></a>
+                    {% endif %}
 
                     {% for plugin in request.plugin_pool.enabled_plugins %}
                         {% if plugin.has_public_top_nav %}
@@ -72,6 +75,9 @@
                     <li class="{% if 'maps' in selected %}border-l-4 border-secondary{% endif %} p-1 mb-2"><a href="{% url "public:maps" %}" class="w-full inline-block"><span class="mr-1">🗺️</span><span>Maps</span></a></li>
                     <li class="{% if 'blog' in selected %}border-l-4 border-secondary{% endif %} p-1 mb-2"><a href="{% url "public:blog" %}" class="w-full inline-block"><span class="mr-1">✏️</span><span>Blog</span></a></li>
                     <li class="{% if 'bookmarks' in selected %}border-l-4 border-secondary{% endif %} p-1 mb-2"><a href="{% url "public:bookmarks" %}" class="w-full inline-block"><span class="mr-1">🔗️</span><span>Links</span></a></li>
+                    {% if request.settings.year_in_review_published_through %}
+                        <li class="{% if 'wrapped' in selected %}border-l-4 border-secondary{% endif %} p-1 mb-2"><a href="{% url "public:wrapped" %}" class="w-full inline-block"><span class="mr-1">🎁</span><span>Wrapped</span></a></li>
+                    {% endif %}
                     {% for plugin in request.plugin_pool.enabled_plugins %}
                         {% if plugin.has_public_top_nav %}
                             {% render_navigation plugin.identifier "NAV.TOP.MOBILE" %}
