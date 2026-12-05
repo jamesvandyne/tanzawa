@@ -486,3 +486,35 @@ def is_year_public(year: int) -> bool:
     Is the Year in Review for this year open to anonymous visitors?
     """
     return year <= settings_queries.get_site_settings().year_in_review_published_through
+
+
+@dataclasses.dataclass(frozen=True)
+class PublishedYear:
+    year: int
+    posts: int
+    checkins: int
+
+
+def _published_year(year: int, user_id: int | None) -> PublishedYear:
+    return PublishedYear(
+        year=year,
+        posts=total_posts(year, user_id),
+        checkins=len(_checkins(_posts_for_year(year, user_id))),
+    )
+
+
+def published_years(user_id: int | None) -> list[PublishedYear]:
+    """
+    List the published Years in Review that have posts the visitor can see, newest first.
+    """
+    published_through = settings_queries.get_site_settings().year_in_review_published_through
+    if not published_through:
+        return []
+    _, end = _year_bounds(published_through)
+    tz = timezone.get_default_timezone()
+    years = (
+        post_queries.get_visible_published_posts(user_id)
+        .filter(dt_published__lt=end)
+        .datetimes("dt_published", "year", order="DESC", tzinfo=tz)
+    )
+    return [_published_year(year.year, user_id) for year in years]

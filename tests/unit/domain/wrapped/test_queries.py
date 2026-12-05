@@ -316,3 +316,38 @@ class TestCheckinStats:
         assert queries.checkin_distance_km(2025, None) == 0
         assert queries.furthest_checkin(2025, None) is None
         assert queries.favorite_weekday(2025, None) is None
+
+
+@pytest.mark.django_db
+class TestPublishedYears:
+    def test_nothing_published(self, note):
+        note(_at(3))
+
+        assert queries.published_years(None) == []
+
+    def test_lists_published_years_with_posts_newest_first(self, note, factory):
+        factory.Settings(year_in_review_published_through=2025)
+        note(_at(3, year=2023))
+        note(_at(3))
+        note(_at(4))
+        note(_at(3, year=2026))
+
+        assert queries.published_years(None) == [
+            queries.PublishedYear(year=2025, posts=2, checkins=0),
+            queries.PublishedYear(year=2023, posts=1, checkins=0),
+        ]
+
+    def test_skips_years_with_only_hidden_posts(self, note, factory):
+        factory.Settings(year_in_review_published_through=2025)
+        note(_at(3, year=2024), visibility=constants.Visibility.PRIVATE)
+        note(_at(3))
+
+        assert [year.year for year in queries.published_years(None)] == [2025]
+
+    def test_uses_site_timezone(self, note, factory, settings):
+        settings.TIME_ZONE = "Asia/Tokyo"
+        factory.Settings(year_in_review_published_through=2024)
+        # 2025-01-01 in Tokyo, which is not yet published.
+        note(datetime.datetime(2024, 12, 31, 16, tzinfo=UTC))
+
+        assert queries.published_years(None) == []

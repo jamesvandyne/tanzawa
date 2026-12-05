@@ -1,0 +1,20 @@
+{% extends "base_public.html" %}
+
+{% block content %}
+    <h1 class="text-2xl mb-4">🎁 Year in Review</h1>
+    {% if years %}
+        <ul class="grid gap-4 md:grid-cols-3 max-w-5xl">
+            {% for year in years %}
+                <li>
+                    <a href="{% url 'public:year_in_review' year.year %}" class="block h-full border-2 border-secondary-600 rounded p-4 hover:border-secondary-700">
+                        <h2 class="text-4xl font-bold">{{ year.year }}</h2>
+                        <p class="help-text mt-1">{{ year.posts|floatformat:"0g" }} post{{ year.posts|pluralize }}{% if year.checkins %} · {{ year.checkins|floatformat:"0g" }} check-in{{ year.checkins|pluralize }}{% endif %}</p>
+                        <p class="mt-2">See how {{ year.year }} went →</p>
+                    </a>
+                </li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <p>Nothing here yet. Check back at the end of the year.</p>
+    {% endif %}
+{% endblock %}
