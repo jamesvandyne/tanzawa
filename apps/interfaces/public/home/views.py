@@ -10,6 +10,7 @@ from domain.files import queries as file_queries
 from domain.indieweb.webmention import approved_webmentions
 from domain.posts import queries as post_queries
 from domain.sunbottle import queries as sunbotte_queries
+from domain.wrapped import queries as wrapped_queries
 
 
 class BlogListView(ListView):
@@ -92,6 +93,7 @@ class HomeView(TemplateView):
                 "photo_gallery": file_queries.get_public_photos(limit=10),
                 "on_this_day": post_queries.get_on_this_day_highlights(self.request.user, today=timezone.localdate()),
                 "webmentions": approved_webmentions()[:10],
+                "featured_year_in_review": wrapped_queries.featured_year(self.request.user.id),
             }
         )
         if settings.SUNBOTTLE_API_URL:

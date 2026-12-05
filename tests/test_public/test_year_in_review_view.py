@@ -81,3 +81,66 @@ class TestYearInReviewView:
         assert response.status_code == 200
         assert b"Your regular" in response.content
         assert b"Favorite day out" in response.content
+
+
+@pytest.mark.django_db
+class TestYearInReviewIndex:
+    @pytest.fixture(autouse=True)
+    def frozen_now(self, time_machine):
+        time_machine.move_to(datetime.datetime(2026, 6, 1, tzinfo=datetime.UTC), tick=False)
+
+    def test_lists_published_years(self, client, factory):
+        factory.Settings(year_in_review_published_through=2025)
+        for year in (2024, 2025, 2026):
+            factory.StatusEntry(t_post__dt_published=datetime.datetime(year, 3, 1, tzinfo=datetime.UTC))
+
+        response = client.get(reverse("public:wrapped"))
+
+        assert response.status_code == 200
+        assert [year.year for year in response.context["years"]] == [2025, 2024]
+        assert reverse("public:year_in_review", args=[2025]).encode() in response.content
+        assert reverse("public:year_in_review", args=[2026]).encode() not in response.content
+
+    def test_nothing_published(self, client):
+        response = client.get(reverse("public:wrapped"))
+
+        assert response.status_code == 200
+        assert b"Nothing here yet" in response.content
+
+
+@pytest.mark.django_db
+class TestWrappedNav:
+    def test_shown_once_a_year_is_published(self, client, factory):
+        factory.Settings(year_in_review_published_through=2025)
+
+        response = client.get(reverse("public:maps"))
+
+        assert f'href="{reverse("public:wrapped")}"' in response.content.decode()
+
+    def test_hidden_until_a_year_is_published(self, client):
+        response = client.get(reverse("public:maps"))
+
+        assert f'href="{reverse("public:wrapped")}"' not in response.content.decode()
+
+
+@pytest.mark.django_db
+class TestHomeBanner:
+    @pytest.fixture
+    def published(self, factory):
+        factory.Settings(year_in_review_published_through=2025)
+        factory.StatusEntry(t_post__dt_published=datetime.datetime(2025, 3, 1, tzinfo=datetime.UTC))
+
+    def test_shown_in_january(self, client, published, time_machine):
+        time_machine.move_to(datetime.datetime(2026, 1, 10, tzinfo=datetime.UTC), tick=False)
+
+        response = client.get(reverse("public:home"))
+
+        assert "2025 in Review is here" in response.content.decode()
+        assert f'href="{reverse("public:year_in_review", args=[2025])}"' in response.content.decode()
+
+    def test_hidden_after_january(self, client, published, time_machine):
+        time_machine.move_to(datetime.datetime(2026, 2, 10, tzinfo=datetime.UTC), tick=False)
+
+        response = client.get(reverse("public:home"))
+
+        assert "in Review is here" not in response.content.decode()

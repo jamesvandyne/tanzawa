@@ -14,6 +14,16 @@ def _furthest_map(review: year_in_review_app.YearInReview) -> dict | None:
     return {"arc": furthest.arc, "start": {"name": furthest.start.name}, "end": {"name": furthest.name}}
 
 
+def index(request: http.HttpRequest) -> http.HttpResponse:
+    user_id = request.user.id if request.user.is_authenticated else None
+    context = {
+        "years": queries.published_years(user_id),
+        "selected": ["wrapped"],
+        "title": "Year in Review",
+    }
+    return render(request, "public/wrapped/index.html", context=context)
+
+
 def year_in_review(request: http.HttpRequest, year: int) -> http.HttpResponse:
     # Logged-in authors can preview any year; visitors only see published years.
     if not request.user.is_authenticated and not queries.is_year_public(year):
