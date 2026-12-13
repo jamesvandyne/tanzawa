@@ -58,6 +58,8 @@ def get_allowed_hosts() -> list[str]:
 ALLOWED_HOSTS = get_allowed_hosts()
 
 SESSION_COOKIE_SECURE = env.bool("SESSION_COOKIE_SECURE", default=False)
+# Restart the session's expiry on each request, so it ends after inactivity rather than a fixed time after login.
+SESSION_SAVE_EVERY_REQUEST = True
 
 CSRF_COOKIE_SECURE = env.bool("CSRF_COOKIE_SECURE", default=False)
 
