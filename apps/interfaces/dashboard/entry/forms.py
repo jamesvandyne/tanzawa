@@ -1,3 +1,5 @@
+import datetime
+
 from bs4 import BeautifulSoup
 from django import forms
 from django.contrib.gis.forms import PointField
@@ -19,6 +21,33 @@ from domain.trix import queries as trix_queries
 from interfaces.common import forms as common_forms
 
 
+class PublishedAtField(forms.DateTimeField):
+    """
+    When a post was published, entered in the browser's local time.
+
+    The browser converts the local time to UTC, so the value is exchanged as an ISO 8601 string with an offset.
+    An empty value means "when it's published".
+    """
+
+    widget = forms.HiddenInput
+
+    def __init__(self, **kwargs):
+        kwargs.setdefault("required", False)
+        kwargs.setdefault("label", "Published at")
+        super().__init__(**kwargs)
+        self.widget.attrs.update({"form": "entry", "data-published-at-target": "utc"})
+
+    def prepare_value(self, value):
+        if isinstance(value, datetime.datetime):
+            return value.astimezone(datetime.UTC).isoformat()
+        return value
+
+    def validate(self, value):
+        super().validate(value)
+        if value and value > now():
+            raise forms.ValidationError("The publish date can't be in the future.")
+
+
 class CreateStatusForm(forms.ModelForm):
     p_name = TCharField(required=False, label="Title")
     e_content = common_forms.TrixField(required=False)
@@ -36,7 +65,7 @@ class CreateStatusForm(forms.ModelForm):
         label="Which streams should this appear in?",
         required=False,
     )
-    dt_published = forms.DateTimeField(required=False, widget=forms.HiddenInput)
+    dt_published = PublishedAtField()
     visibility = forms.ChoiceField(
         choices=VISIBILITY_CHOICES, initial=Visibility.PUBLIC.value, label="Who should see this post?"
     )
@@ -156,6 +185,7 @@ class UpdateStatusForm(forms.ModelForm):
         label="Is Published?",
         label_suffix="",
     )
+    dt_published = PublishedAtField()
     streams = common_forms.StreamModelMultipleChoiceField(
         stream_models.MStream.objects.all(),
         label="Which streams should this appear in?",
@@ -182,6 +212,7 @@ class UpdateStatusForm(forms.ModelForm):
         }
         self.fields["m_post_status"].widget.attrs = select_attrs
         self.fields["m_post_status"].initial = self.t_post.m_post_status.key
+        self.fields["dt_published"].initial = self.t_post.dt_published
         self.fields["visibility"].widget.attrs = select_attrs
         self.fields["visibility"].initial = self.t_post.visibility
         self.fields["t_trip"].widget.attrs = select_attrs
@@ -195,6 +226,16 @@ class UpdateStatusForm(forms.ModelForm):
     def clean(self):
         urls = trix_queries.extract_attachment_urls(self.cleaned_data["e_content"])
         self.file_attachment_uuids = [extract_uuid_from_url(url) for url in urls]
+
+    def get_published_at(self) -> datetime.datetime | None:
+        """
+        The publish date to save: the entered one, or the current one if a live post's field was left empty.
+        """
+        if self.cleaned_data["dt_published"]:
+            return self.cleaned_data["dt_published"]
+        if self.already_published:
+            return self.t_post.dt_published
+        return None
 
     def prepare_data(self):
         n = now()
@@ -407,6 +448,7 @@ class PublishStatusVisibilityForm(forms.Form):
         label="Is Published?",
         label_suffix="",
     )
+    dt_published = PublishedAtField()
     visibility = forms.ChoiceField(
         choices=VISIBILITY_CHOICES, initial=Visibility.PUBLIC.value, label="Who should see this post?"
     )

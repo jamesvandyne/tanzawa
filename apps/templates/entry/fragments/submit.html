@@ -8,6 +8,13 @@
         <div>{{ form.m_post_status.label_tag }}</div>
         {{ form.m_post_status }}
     </div>
+    <div class="mt-2" data-controller="published-at" data-action="autosave:restored@window->published-at#showLocal">
+        <div><label for="id_dt_published_local">{{ form.dt_published.label }}</label></div>
+        <input type="datetime-local" id="id_dt_published_local" class="mb-1 w-52" data-published-at-target="local" data-action="published-at#update">
+        {{ form.dt_published }}
+        <p class="text-sm text-gray-600"><span data-published-at-target="offset"></span> Leave empty to use the time you publish.</p>
+        {% for error in form.dt_published.errors %}<p class="text-sm text-red-700">{{ error }}</p>{% endfor %}
+    </div>
     <div class="mt-2">
         {{ form.visibility.label_tag }}
         {{ form.visibility }}

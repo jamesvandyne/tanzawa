@@ -1,4 +1,5 @@
- <form id="entry" action="" method="POST" class="flex-col" >
+{% include "entry/fragments/autosave.html" %}
+<form id="entry" action="" method="POST" class="flex-col" >
     {% csrf_token %}
      {{ form.errors }}
     <div class="pt-2">

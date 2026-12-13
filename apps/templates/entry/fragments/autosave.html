@@ -1,0 +1,13 @@
+{# Keeps a copy of the form in the browser until the post is saved. #}
+<div data-controller="autosave"
+     data-autosave-scope-value="{{ request.user.pk }}:{{ request.path }}"
+     data-autosave-bound-value="{{ form.is_bound|yesno:"true,false" }}">
+    <div data-autosave-target="banner" class="hidden p-2 my-2 border border-secondary rounded-sm" role="status">
+        <p>This browser has unsaved changes from <time data-autosave-target="time"></time>.</p>
+        <p data-autosave-target="excerpt" class="text-sm text-gray-600"></p>
+        <div class="mt-2">
+            <button type="button" class="outline-button" data-action="autosave#restore">Restore</button>
+            <button type="button" class="outline-button" data-action="autosave#discard">Discard</button>
+        </div>
+    </div>
+</div>

@@ -130,6 +130,15 @@ export default class extends Controller {
         }
     }
 
+    refresh() {
+        /* redraw the marker and summary after the fields were changed from outside this controller */
+        this._removeMarker();
+        this.removeTarget.classList.add("hidden");
+        this.addMarkerFromJson(this.serializeTarget.value);
+        this.updateSummaryText();
+        this.resetTarget.classList.remove("hidden");
+    }
+
     updateAddressForm(addressdetail) {
         const house_number = this.getFirstValueWithKey(addressdetail, ["house_number", "house_name"]);
         this.streetAddressTarget.value = `${house_number} ${this.getFirstValueWithKey(addressdetail, ["road"])}`;

@@ -26,6 +26,9 @@ from data.post import models as post_models
 from domain.entry import queries as entry_queries
 from interfaces.dashboard.entry import forms
 
+# Marks the success message, so the editor's autosave knows it can delete its copy. See autosave_controller.js.
+ENTRY_SAVED_TAG = "entry-saved"
+
 
 @method_decorator(login_required, name="dispatch")
 class CreateEntryView(CreateView):
@@ -58,6 +61,7 @@ class CreateEntryView(CreateView):
             visibility=form.cleaned_data["visibility"],
             title=form.cleaned_data["p_name"],
             content=form.cleaned_data["e_content"],
+            published_at=form.cleaned_data["dt_published"],
             streams=form.cleaned_data["streams"],
             trip=form.cleaned_data["t_trip"],
             location=self._get_location(named_forms["location"]),
@@ -71,6 +75,7 @@ class CreateEntryView(CreateView):
         messages.success(
             self.request,
             f"Saved {form.cleaned_data['m_post_kind']}. {mark_safe(permalink_a_tag)}",
+            extra_tags=ENTRY_SAVED_TAG,
         )
         return redirect(self.get_redirect_url(entry=entry))
 
@@ -164,7 +169,7 @@ class UpdateEntryView(UpdateView):
             streams=form.cleaned_data["streams"],
             trip=form.cleaned_data["t_trip"],
             location=self._get_location(named_forms["location"]),
-            published_at=self.object.t_post.dt_published,
+            published_at=form.get_published_at(),
             syndication_urls=self._get_syndication_urls(named_forms["syndication"]),
         )
 
@@ -175,6 +180,7 @@ class UpdateEntryView(UpdateView):
         messages.success(
             self.request,
             f"Saved {form.instance.t_post.m_post_kind.key}. {mark_safe(permalink_a_tag)}",
+            extra_tags=ENTRY_SAVED_TAG,
         )
         return redirect(self.request.build_absolute_uri())
 
@@ -338,7 +344,7 @@ class UpdateCheckinView(UpdateEntryView):
             streams=form.cleaned_data["streams"],
             trip=form.cleaned_data["t_trip"],
             location=self._get_location(named_forms["location"]),
-            published_at=self.object.t_post.dt_published,
+            published_at=form.get_published_at(),
             syndication_urls=self._get_syndication_urls(named_forms["syndication"]),
             checkin=entry_app.Checkin(
                 name=named_forms["checkin"].cleaned_data["name"],
@@ -377,6 +383,7 @@ class CreateReplyView(CreateEntryView):
             visibility=form.cleaned_data["visibility"],
             title=form.cleaned_data["p_name"],
             content=form.cleaned_data["e_content"],
+            published_at=form.cleaned_data["dt_published"],
             streams=form.cleaned_data["streams"],
             trip=form.cleaned_data["t_trip"],
             location=self._get_location(named_forms["location"]),
@@ -440,7 +447,7 @@ class UpdateReplyView(UpdateEntryView):
             streams=form.cleaned_data["streams"],
             trip=form.cleaned_data["t_trip"],
             location=self._get_location(named_forms["location"]),
-            published_at=self.object.t_post.dt_published,
+            published_at=form.get_published_at(),
             syndication_urls=self._get_syndication_urls(named_forms["syndication"]),
             reply=entry_app.Reply(
                 u_in_reply_to=self.reply.u_in_reply_to,
@@ -489,6 +496,7 @@ class CreateBookmarkView(CreateEntryView):
             visibility=form.cleaned_data["visibility"],
             title=form.cleaned_data["p_name"],
             content=form.cleaned_data["e_content"],
+            published_at=form.cleaned_data["dt_published"],
             streams=form.cleaned_data["streams"],
             trip=form.cleaned_data["t_trip"],
             location=self._get_location(named_forms["location"]),
@@ -560,7 +568,7 @@ class UpdateBookmarkView(UpdateEntryView):
             trip=form.cleaned_data["t_trip"],
             location=self._get_location(named_forms["location"]),
             syndication_urls=self._get_syndication_urls(named_forms["syndication"]),
-            published_at=self.object.t_post.dt_published,
+            published_at=form.get_published_at(),
             bookmark=entry_app.Bookmark(
                 u_bookmark_of=form.cleaned_data["u_bookmark_of"],
                 title=form.cleaned_data["title"],
