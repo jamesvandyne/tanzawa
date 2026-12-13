@@ -26,6 +26,9 @@ from data.post import models as post_models
 from domain.entry import queries as entry_queries
 from interfaces.dashboard.entry import forms
 
+# Marks the success message, so the editor's autosave knows it can delete its copy. See autosave_controller.js.
+ENTRY_SAVED_TAG = "entry-saved"
+
 
 @method_decorator(login_required, name="dispatch")
 class CreateEntryView(CreateView):
@@ -72,6 +75,7 @@ class CreateEntryView(CreateView):
         messages.success(
             self.request,
             f"Saved {form.cleaned_data['m_post_kind']}. {mark_safe(permalink_a_tag)}",
+            extra_tags=ENTRY_SAVED_TAG,
         )
         return redirect(self.get_redirect_url(entry=entry))
 
@@ -176,6 +180,7 @@ class UpdateEntryView(UpdateView):
         messages.success(
             self.request,
             f"Saved {form.instance.t_post.m_post_kind.key}. {mark_safe(permalink_a_tag)}",
+            extra_tags=ENTRY_SAVED_TAG,
         )
         return redirect(self.request.build_absolute_uri())
 

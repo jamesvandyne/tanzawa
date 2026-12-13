@@ -2,7 +2,7 @@
 <div class="pt-2">
     <details {{ open|default:"open"  }}>
         <summary>Location</summary>
-        <div id="location" class="flex-col" data-controller="leaflet">
+        <div id="location" class="flex-col" data-controller="leaflet" data-action="autosave:restored@window->leaflet#refresh">
             {% for hidden in location.hidden_fields %}
                 {{ hidden }}
             {% endfor %}

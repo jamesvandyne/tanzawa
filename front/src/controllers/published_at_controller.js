@@ -8,9 +8,11 @@ export default class extends Controller {
   }
 
   connect () {
-    if (this.utcTarget.value) {
-      this.localTarget.value = this.toLocalInputValue(new Date(this.utcTarget.value))
-    }
+    this.showLocal()
+  }
+
+  showLocal () {
+    this.localTarget.value = this.utcTarget.value ? this.toLocalInputValue(new Date(this.utcTarget.value)) : ''
     this.showOffset()
   }
 
