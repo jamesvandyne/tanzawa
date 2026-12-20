@@ -5,6 +5,10 @@ import L from 'leaflet';
 const ACTIVE_ZOOM = 12;
 // Opacity of pins that are not the active post.
 const INACTIVE_OPACITY = 0.5;
+// Every post reserves a transparent left border; the active one colours it in,
+// so the text doesn't move when a post becomes active.
+const ACTIVE_BORDER_CLASS = "border-l-secondary-800";
+const INACTIVE_BORDER_CLASS = "border-l-transparent";
 
 export default class extends Controller {
     static get targets() {
@@ -111,6 +115,10 @@ const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
         if (!marker) {
             return;
         }
+        if (this.activeEntry) {
+            this.activeEntry.classList.replace(ACTIVE_BORDER_CLASS, INACTIVE_BORDER_CLASS);
+        }
+        entry.classList.replace(INACTIVE_BORDER_CLASS, ACTIVE_BORDER_CLASS);
         this.activeEntry = entry;
         this.markersByEntry.forEach(other => {
             other.setOpacity(other === marker ? 1 : INACTIVE_OPACITY);
