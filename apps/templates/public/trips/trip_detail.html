@@ -16,7 +16,7 @@
             ></div>
             {% endwith %}
         </div>
-        <div class="w-full md:w-9/12 md:mx-2 h-screen overflow-scroll">
+        <div class="w-full md:w-9/12 md:mx-2 h-screen overflow-scroll" data-trip-map-detail-target="list">
             <h1 class="text-2xl ml-2 md:ml-0">Trip to {{ t_trip.name }}</h1>
             <h2 class="help-text ml-2 md:ml-0">{{ t_trip.d_start }} ~ {{  t_trip.d_end|default_if_none:"" }}</h2>
             <p class="mx-2 md:ml-0">{{ t_trip.p_summary }}</p>
@@ -26,7 +26,7 @@
                     <li data-trip-map-detail-target="entry"
                         data-lat="{{ t_entry.t_location.point.y }}"
                         data-lon="{{ t_entry.t_location.point.x }}"
-                        class="border-b-2 border-secondary-600 {% if not forloop.first %}py-2 my-2{% endif %}"
+                        class="border-b-2 border-secondary-600 border-l-4 border-l-transparent pl-2 {% if not forloop.first %}py-2 my-2{% endif %}"
                     >
                         {% if t_entry.t_post.m_post_kind.key == 'article' %}
                             {% include "public/entry/article_item.html" with t_post=t_entry.t_post %}
