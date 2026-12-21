@@ -493,7 +493,7 @@ const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
 
         // Each phase checks it's still the current flight, in case the visitor
         // moved on or grabbed the map.
-        const flight = {};
+        const flight = {entry: entry};
         this.flightTravel = flight;
         this.routeAnimation = null;
         const current = () => this.flightTravel === flight;
@@ -505,6 +505,11 @@ const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
             this.map.once("moveend", () => {
                 if (current()) {
                     this.flightTravel = null;
+                    const next = this.pendingEntry;
+                    this.pendingEntry = null;
+                    if (next) {
+                        this.activate(next);
+                    }
                 }
             });
             this.map.flyTo(target, zoom, {duration: FLIGHT_ZOOM_SECONDS});
@@ -535,6 +540,7 @@ const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
     }
 
     stopTravelling() {
+        this.pendingEntry = null;
         if (this.flightTravel) {
             this.flightTravel = null;
             if (this.travelFrame) {
@@ -569,6 +575,12 @@ const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
 
     activate(entry) {
         if (entry === this.activeEntry) {
+            return;
+        }
+        // Finish a flight before moving on to a later post, so scrolling on
+        // doesn't cut it off mid-air. Scrolling back interrupts it.
+        if (this.flightTravel && this.entryTargets.indexOf(entry) > this.entryTargets.indexOf(this.flightTravel.entry)) {
+            this.pendingEntry = entry;
             return;
         }
         const marker = this.markersByEntry.get(entry);
