@@ -241,14 +241,27 @@ const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
             // Let the last posts scroll up far enough to reach the middle band.
             root.style.paddingBottom = "45vh";
         }
+        // Show the whole trip until the visitor scrolls: the post that happens to
+        // be in the band on load isn't activated until then.
+        this.hasScrolled = false;
+        this.entryInBand = null;
         this.observer = new IntersectionObserver(entries => {
             entries.forEach(observed => {
                 if (observed.isIntersecting) {
-                    this.activate(observed.target);
+                    this.entryInBand = observed.target;
+                    if (this.hasScrolled) {
+                        this.activate(observed.target);
+                    }
                 }
             });
         }, {root: root, rootMargin: "-45% 0px -45% 0px", threshold: 0});
         this.markersByEntry.forEach((marker, entry) => this.observer.observe(entry));
+        (root || window).addEventListener("scroll", () => {
+            this.hasScrolled = true;
+            if (this.entryInBand) {
+                this.activate(this.entryInBand);
+            }
+        }, {once: true, passive: true});
     }
 
     // Draw the route a second time, dashed so that only the part up to the active
@@ -367,6 +380,7 @@ const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
     }
 
     scrollToEntry(entry) {
+        this.hasScrolled = true;
         const behavior = this.prefersReducedMotion() ? "auto" : "smooth";
         entry.scrollIntoView({behavior: behavior, block: "center"});
         this.activate(entry);
