@@ -1,4 +1,5 @@
 import pytest
+from django.contrib.gis import geos
 from model_bakery import baker
 from pytest_lazy_fixtures import lf as lazy_fixture
 
@@ -94,3 +95,21 @@ class TestTripDetailView:
         response = client.get(public_t_trip.get_absolute_url())
         assert response.status_code == 200
         assert should_show == (t_entry.p_summary in response.content.decode("utf-8"))
+
+
+@pytest.mark.django_db
+class TestTripDetailViewAirports:
+    def _add_post_at(self, factory, trip, latitude, longitude):
+        entry = factory.StatusEntry()
+        factory.Location(t_entry=entry, point=geos.Point(longitude, latitude))
+        entry.t_post.trips.add(trip)
+
+    def test_marks_posts_made_at_an_airport(self, client, factory):
+        trip = factory.Trip()
+        self._add_post_at(factory, trip, 35.5494, 139.7798)  # Haneda Terminal 2
+        self._add_post_at(factory, trip, 43.0606, 141.3489)  # Odori Park, Sapporo
+
+        content = client.get(trip.get_absolute_url()).content.decode("utf-8")
+
+        assert content.count("data-airport=") == 1
+        assert 'data-airport="HND"' in content
