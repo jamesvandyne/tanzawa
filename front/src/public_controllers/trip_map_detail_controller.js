@@ -226,6 +226,10 @@ const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
         if (this.observer) {
             this.observer.disconnect();
         }
+        if (this.leadIn) {
+            window.removeEventListener("resize", this.sizeLeadIn);
+            this.leadIn.remove();
+        }
         if (this.map) {
             this.map.remove();
         }
@@ -240,6 +244,7 @@ const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
         if (root) {
             // Let the last posts scroll up far enough to reach the middle band.
             root.style.paddingBottom = "45vh";
+            this.addLeadIn(root);
         }
         // Show the whole trip until the visitor scrolls: the post that happens to
         // be in the band on load isn't activated until then.
@@ -262,6 +267,24 @@ const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
                 this.activate(this.entryInBand);
             }
         }, {once: true, passive: true});
+    }
+
+    // Put space above the first post, so it starts below the middle band and
+    // scrolling brings each post into the band in turn. Without it, the posts
+    // that fit above the middle on load could never become active.
+    addLeadIn(root) {
+        const first = this.entryTargets[0];
+        this.leadIn = document.createElement("p");
+        this.leadIn.className = "help-text ml-2 md:ml-0";
+        this.leadIn.textContent = "Scroll to follow the trip";
+        first.parentElement.before(this.leadIn);
+        this.sizeLeadIn = () => {
+            this.leadIn.style.paddingBottom = "0px";
+            const firstTop = first.getBoundingClientRect().top - root.getBoundingClientRect().top + root.scrollTop;
+            this.leadIn.style.paddingBottom = `${Math.max(0, root.clientHeight * 0.55 - firstTop + 16)}px`;
+        };
+        this.sizeLeadIn();
+        window.addEventListener("resize", this.sizeLeadIn);
     }
 
     // Draw the route a second time, dashed so that only the part up to the active
