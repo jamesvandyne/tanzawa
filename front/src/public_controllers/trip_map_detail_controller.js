@@ -20,6 +20,13 @@ const LONG_MOVE_KM = 300;
 const MIN_LONG_MOVE_SECONDS = 1.8;
 const LONG_MOVE_SECONDS_PER_TENFOLD = 1.5;
 const MAX_LONG_MOVE_SECONDS = 5;
+// Moves that include a flight zoom out to show the whole flight, draw the line
+// across it, then zoom in on the arrival. Drawing takes MIN at LONG_MOVE_KM,
+// plus PER_TENFOLD for each tenfold increase in distance, up to MAX.
+const FLIGHT_ZOOM_SECONDS = 1.2;
+const MIN_FLIGHT_DRAW_SECONDS = 1.2;
+const FLIGHT_DRAW_SECONDS_PER_TENFOLD = 0.8;
+const MAX_FLIGHT_DRAW_SECONDS = 3;
 
 const smoothstep = t => t * t * (3 - 2 * t);
 // Posts between two airports count as made in flight (e.g. a note over in-flight
@@ -187,6 +194,8 @@ const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
     // great circle. Records which point each post is at in pointIndexByEntry.
     buildRoute(stops) {
         const route = [stops[0].latLng];
+        // [departure, arrival] point indexes of each flight in the route.
+        this.flightRanges = [];
         let i = 1;
         while (i < stops.length) {
             const arrival = this.findFlightArrival(stops, i);
@@ -201,7 +210,9 @@ const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
             for (let k = i; k < arrival; k++) {
                 this.pointIndexByEntry.set(stops[k].entry, route.length + nearestPointIndex(arc, stops[k].latLng));
             }
+            const departureIndex = route.length - 1;
             route.push(...arc);
+            this.flightRanges.push([departureIndex, route.length - 1]);
             this.pointIndexByEntry.set(stops[arrival].entry, route.length - 1);
             i = arrival + 1;
         }
@@ -359,6 +370,9 @@ const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
 
     // Draw as much of the line as the camera has covered on its way to the target.
     followCamera() {
+        if (this.flightTravel) {
+            this.redrawVectorLayers();
+        }
         const animation = this.routeAnimation;
         if (!animation) {
             return;
@@ -450,7 +464,86 @@ const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
         this.travelFrame = requestAnimationFrame(frame);
     }
 
+    // Whether the stretch of route between two fractions includes a flight.
+    includesFlight(fromFraction, toFraction) {
+        const low = Math.min(fromFraction, toFraction), high = Math.max(fromFraction, toFraction);
+        return this.flightRanges.some(([departure, arrival]) =>
+            this.routeFractions[departure] < high && this.routeFractions[arrival] > low
+        );
+    }
+
+    // Zoom out to show the whole stretch of route, draw the line across it while
+    // the map holds still, then zoom in on the entry's point.
+    flyOverFlight(entry, zoom) {
+        const from = this.routeFraction;
+        const to = this.routeFractions[this.pointIndexByEntry.get(entry)];
+        const target = this.markersByEntry.get(entry).getLatLng();
+        const low = Math.min(from, to), high = Math.max(from, to);
+        const bounds = L.latLngBounds([this.pointAtFraction(low), this.pointAtFraction(high)]);
+        this.routeFractions.forEach((fraction, i) => {
+            if (fraction > low && fraction < high) {
+                bounds.extend(this.map.unproject(this.routeProjected[i], 0));
+            }
+        });
+        const km = this.map.distance(this.pointAtFraction(from), target) / 1000;
+        const drawSeconds = Math.min(
+            MAX_FLIGHT_DRAW_SECONDS,
+            Math.max(MIN_FLIGHT_DRAW_SECONDS, MIN_FLIGHT_DRAW_SECONDS + FLIGHT_DRAW_SECONDS_PER_TENFOLD * Math.log10(km / LONG_MOVE_KM))
+        );
+
+        // Each phase checks it's still the current flight, in case the visitor
+        // moved on or grabbed the map.
+        const flight = {};
+        this.flightTravel = flight;
+        this.routeAnimation = null;
+        const current = () => this.flightTravel === flight;
+
+        const zoomIn = () => {
+            if (!current()) {
+                return;
+            }
+            this.map.once("moveend", () => {
+                if (current()) {
+                    this.flightTravel = null;
+                }
+            });
+            this.map.flyTo(target, zoom, {duration: FLIGHT_ZOOM_SECONDS});
+        };
+        const draw = () => {
+            if (!current()) {
+                return;
+            }
+            const started = performance.now();
+            const frame = now => {
+                if (!current()) {
+                    return;
+                }
+                const t = Math.min((now - started) / (drawSeconds * 1000), 1);
+                this.setRouteFraction(from + (to - from) * smoothstep(t));
+                if (t < 1) {
+                    this.travelFrame = requestAnimationFrame(frame);
+                } else {
+                    this.travelFrame = null;
+                    zoomIn();
+                }
+            };
+            this.travelFrame = requestAnimationFrame(frame);
+        };
+        this.map.stop();
+        this.map.once("moveend", draw);
+        this.map.flyToBounds(bounds, {padding: L.point(40, 40), duration: FLIGHT_ZOOM_SECONDS});
+    }
+
     stopTravelling() {
+        if (this.flightTravel) {
+            this.flightTravel = null;
+            if (this.travelFrame) {
+                cancelAnimationFrame(this.travelFrame);
+                this.travelFrame = null;
+            }
+            this.map.stop();
+            return;
+        }
         if (this.travelFrame) {
             cancelAnimationFrame(this.travelFrame);
             this.travelFrame = null;
@@ -496,6 +589,8 @@ const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
         if (this.prefersReducedMotion()) {
             this.showTravelledRoute(entry);
             this.map.setView(marker.getLatLng(), zoom);
+        } else if (this.routeFractions && this.includesFlight(this.routeFraction, this.routeFractions[this.pointIndexByEntry.get(entry)])) {
+            this.flyOverFlight(entry, zoom);
         } else if (this.routeFractions && this.map.distance(this.map.getCenter(), marker.getLatLng()) > LONG_MOVE_KM * 1000) {
             this.travelAlongRoute(entry, zoom);
         } else {
