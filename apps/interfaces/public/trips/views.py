@@ -3,7 +3,7 @@ from django.views.generic import ListView
 
 from data.streams.models import MStream
 from data.trips.models import TTrip
-from domain.trips import queries
+from domain.trips import airports, queries
 
 
 def trip_detail(request, uuid):
@@ -22,8 +22,14 @@ def trip_detail(request, uuid):
         ),
         uuid=uuid,
     )
-    posts = queries.get_visible_posts_for_trip(t_trip, user_id=request.user.id)
-    context = {"t_trip": t_trip, "t_posts": posts, "selected": ["trips"], "title": t_trip.name}
+    posts = list(queries.get_visible_posts_for_trip(t_trip, user_id=request.user.id))
+    airport_codes = airports.get_airport_codes_for_posts(posts)
+    context = {
+        "t_trip": t_trip,
+        "trip_posts": [(t_post, airport_codes.get(t_post.id)) for t_post in posts],
+        "selected": ["trips"],
+        "title": t_trip.name,
+    }
     return render(request, "public/trips/trip_detail.html", context=context)
 
 
