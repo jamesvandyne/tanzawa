@@ -12,6 +12,16 @@ const INACTIVE_BORDER_CLASS = "border-l-transparent";
 // Dash units for the travelled route. The SVG path's pathLength is set to this,
 // so dash offsets are a fraction of the route whatever the zoom level.
 const ROUTE_LENGTH = 1000;
+// Moves longer than this follow the route instead of flying straight, so the
+// camera stays on the line when it curves (long-haul flights).
+const LONG_MOVE_KM = 300;
+// How long a long move takes: MIN at LONG_MOVE_KM, plus PER_TENFOLD for each
+// tenfold increase in distance, up to MAX. Haneda → Heathrow (~9,500km) is ~4s.
+const MIN_LONG_MOVE_SECONDS = 1.8;
+const LONG_MOVE_SECONDS_PER_TENFOLD = 1.5;
+const MAX_LONG_MOVE_SECONDS = 5;
+
+const smoothstep = t => t * t * (3 - 2 * t);
 // Posts between two airports count as made in flight (e.g. a note over in-flight
 // Wi-Fi) if they're within this far of the flight's great circle.
 const IN_FLIGHT_MAX_OFF_ARC_KM = 150;
@@ -231,6 +241,7 @@ const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
             this.leadIn.remove();
         }
         if (this.map) {
+            this.stopTravelling();
             this.map.remove();
         }
     }
@@ -311,12 +322,15 @@ const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
         this.routeFraction = 0;
         this.map.on("move", () => this.followCamera());
         this.map.on("moveend", () => this.finishRoute());
+        // Let the visitor take over the map mid-move.
+        L.DomEvent.on(this.map.getContainer(), "mousedown touchstart wheel", () => this.stopTravelling());
     }
 
     // How far along the route each point is, from 0 to 1. Measured in projected
     // map units, because that's what the SVG path's length is made of.
     cumulativeFractions(pointList) {
         const projected = pointList.map(latLng => this.map.project(latLng, 0));
+        this.routeProjected = projected;
         const distances = [0];
         for (let i = 1; i < projected.length; i++) {
             distances.push(distances[i - 1] + projected[i].distanceTo(projected[i - 1]));
@@ -352,12 +366,96 @@ const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
         const remaining = this.map.project(this.map.getCenter(), 0).distanceTo(animation.target);
         const progress = Math.min(Math.max(1 - remaining / animation.startDistance, 0), 1);
         this.setRouteFraction(animation.from + (animation.to - animation.from) * progress);
-        // Leaflet only re-projects and redraws vector layers when a move ends, so
-        // during a long flight the route slides out of the drawn area and
-        // disappears. Re-project and redraw them every frame. _reset is private,
-        // but stable across Leaflet 1.x.
+        this.redrawVectorLayers();
+    }
+
+    // Leaflet only re-projects and redraws vector layers when a move ends, so
+    // during a long flight the route slides out of the drawn area and
+    // disappears. Call this every frame of a move. _reset is private, but stable
+    // across Leaflet 1.x.
+    redrawVectorLayers() {
         const renderer = this.travelledRoute.options.renderer || this.map.getRenderer(this.travelledRoute);
         renderer._reset();
+    }
+
+    // The place a given fraction of the way along the route.
+    pointAtFraction(fraction) {
+        const fractions = this.routeFractions;
+        const points = this.routeProjected;
+        if (points.length === 1) {
+            return this.map.unproject(points[0], 0);
+        }
+        let i = 1;
+        while (i < fractions.length - 1 && fractions[i] < fraction) {
+            i++;
+        }
+        const span = fractions[i] - fractions[i - 1];
+        const along = span ? (fraction - fractions[i - 1]) / span : 1;
+        return this.map.unproject(points[i - 1].add(points[i].subtract(points[i - 1]).multiplyBy(along)), 0);
+    }
+
+    // Move the camera along the route to the entry's point, zooming out on the
+    // way, with the line drawn to the centre of the map. Leaflet's flyTo goes in
+    // a straight line, which leaves the camera behind when the route curves.
+    // This drives the map the way flyTo does internally (_moveStart, _move,
+    // _moveEnd: private, but stable across Leaflet 1.x).
+    travelAlongRoute(entry, zoom) {
+        const from = this.routeFraction;
+        const to = this.routeFractions[this.pointIndexByEntry.get(entry)];
+        const target = this.markersByEntry.get(entry).getLatLng();
+        // How far the camera starts from the route (e.g. after the visitor has
+        // panned). It's faded out early in the move, so the camera joins the route.
+        const startOffset = this.map.project(this.map.getCenter(), 0)
+            .subtract(this.map.project(this.pointAtFraction(from), 0));
+        const startZoom = this.map.getZoom();
+
+        // Zoom out far enough to see the stretch of route being travelled.
+        const low = Math.min(from, to), high = Math.max(from, to);
+        const bounds = L.latLngBounds([this.pointAtFraction(low), this.pointAtFraction(high)]);
+        this.routeFractions.forEach((fraction, i) => {
+            if (fraction > low && fraction < high) {
+                bounds.extend(this.map.unproject(this.routeProjected[i], 0));
+            }
+        });
+        const midZoom = Math.min(startZoom, zoom, this.map.getBoundsZoom(bounds, false, L.point(40, 40)));
+
+        const km = this.map.distance(this.map.getCenter(), target) / 1000;
+        const seconds = Math.min(
+            MAX_LONG_MOVE_SECONDS,
+            MIN_LONG_MOVE_SECONDS + LONG_MOVE_SECONDS_PER_TENFOLD * Math.log10(km / LONG_MOVE_KM)
+        );
+
+        this.map.stop();
+        this.routeAnimation = null;
+        this.map._moveStart(true, false);
+        const started = performance.now();
+        const frame = now => {
+            const t = Math.min((now - started) / (seconds * 1000), 1);
+            const fraction = from + (to - from) * smoothstep(t);
+            const centre = this.map.project(this.pointAtFraction(fraction), 0)
+                .add(startOffset.multiplyBy(1 - smoothstep(Math.min(t / 0.3, 1))));
+            const frameZoom = t < 0.5
+                ? startZoom + (midZoom - startZoom) * smoothstep(t * 2)
+                : midZoom + (zoom - midZoom) * smoothstep(t * 2 - 1);
+            this.setRouteFraction(fraction);
+            this.map._move(this.map.unproject(centre, 0), frameZoom);
+            this.redrawVectorLayers();
+            if (t < 1) {
+                this.travelFrame = requestAnimationFrame(frame);
+            } else {
+                this.travelFrame = null;
+                this.map._moveEnd(true);
+            }
+        };
+        this.travelFrame = requestAnimationFrame(frame);
+    }
+
+    stopTravelling() {
+        if (this.travelFrame) {
+            cancelAnimationFrame(this.travelFrame);
+            this.travelFrame = null;
+            this.map._moveEnd(true);
+        }
     }
 
     finishRoute() {
@@ -393,11 +491,15 @@ const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
             other.setOpacity(other === marker ? 1 : INACTIVE_OPACITY);
             other.setZIndexOffset(other === marker ? 1000 : 0);
         });
-        this.showTravelledRoute(entry);
+        this.stopTravelling();
         const zoom = Math.max(this.map.getZoom(), ACTIVE_ZOOM);
         if (this.prefersReducedMotion()) {
+            this.showTravelledRoute(entry);
             this.map.setView(marker.getLatLng(), zoom);
+        } else if (this.routeFractions && this.map.distance(this.map.getCenter(), marker.getLatLng()) > LONG_MOVE_KM * 1000) {
+            this.travelAlongRoute(entry, zoom);
         } else {
+            this.showTravelledRoute(entry);
             this.map.flyTo(marker.getLatLng(), zoom, {duration: 1.2});
         }
     }
