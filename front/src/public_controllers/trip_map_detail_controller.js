@@ -12,6 +12,93 @@ const INACTIVE_BORDER_CLASS = "border-l-transparent";
 // Dash units for the travelled route. The SVG path's pathLength is set to this,
 // so dash offsets are a fraction of the route whatever the zoom level.
 const ROUTE_LENGTH = 1000;
+// Posts between two airports count as made in flight (e.g. a note over in-flight
+// Wi-Fi) if they're within this far of the flight's great circle.
+const IN_FLIGHT_MAX_OFF_ARC_KM = 150;
+const EARTH_RADIUS_KM = 6371;
+
+const toRadians = degrees => degrees * Math.PI / 180;
+
+// The angle between two places, seen from the centre of the earth, in radians.
+function angularDistance(from, to) {
+    const lat1 = toRadians(from.lat), lat2 = toRadians(to.lat);
+    return 2 * Math.asin(Math.sqrt(
+        Math.sin((lat2 - lat1) / 2) ** 2 +
+        Math.cos(lat1) * Math.cos(lat2) * Math.sin(toRadians(to.lng - from.lng) / 2) ** 2
+    ));
+}
+
+function initialBearing(from, to) {
+    const lat1 = toRadians(from.lat), lat2 = toRadians(to.lat), deltaLng = toRadians(to.lng - from.lng);
+    return Math.atan2(
+        Math.sin(deltaLng) * Math.cos(lat2),
+        Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(deltaLng)
+    );
+}
+
+// Whether a place lies along the great circle between two others: within
+// maxOffArcKm of it, and between its ends rather than beyond them.
+function isAlongGreatCircle(from, to, place, maxOffArcKm) {
+    const toPlace = angularDistance(from, place);
+    const bearingDifference = initialBearing(from, place) - initialBearing(from, to);
+    const crossTrack = Math.asin(Math.sin(toPlace) * Math.sin(bearingDifference));
+    if (Math.abs(crossTrack) * EARTH_RADIUS_KM > maxOffArcKm) {
+        return false;
+    }
+    const alongTrack = Math.acos(Math.min(1, Math.cos(toPlace) / Math.cos(crossTrack)));
+    return Math.cos(bearingDifference) >= 0 && alongTrack <= angularDistance(from, to);
+}
+
+function nearestPointIndex(points, place) {
+    let nearest = 0;
+    points.forEach((point, i) => {
+        if (angularDistance(point, place) < angularDistance(points[nearest], place)) {
+            nearest = i;
+        }
+    });
+    return nearest;
+}
+
+// Points along the great circle from one place to another, excluding the start.
+// One point per degree of arc, so long-haul flights curve smoothly.
+function greatCircle(from, to) {
+    const toDegrees = radians => radians * 180 / Math.PI;
+    const lat1 = toRadians(from.lat), lng1 = toRadians(from.lng);
+    const lat2 = toRadians(to.lat), lng2 = toRadians(to.lng);
+    const angle = 2 * Math.asin(Math.sqrt(
+        Math.sin((lat2 - lat1) / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin((lng2 - lng1) / 2) ** 2
+    ));
+    if (angle === 0) {
+        return [to];
+    }
+    const segments = Math.max(2, Math.ceil(toDegrees(angle)));
+    const points = [];
+    for (let i = 1; i <= segments; i++) {
+        const fraction = i / segments;
+        const a = Math.sin((1 - fraction) * angle) / Math.sin(angle);
+        const b = Math.sin(fraction * angle) / Math.sin(angle);
+        const x = a * Math.cos(lat1) * Math.cos(lng1) + b * Math.cos(lat2) * Math.cos(lng2);
+        const y = a * Math.cos(lat1) * Math.sin(lng1) + b * Math.cos(lat2) * Math.sin(lng2);
+        const z = a * Math.sin(lat1) + b * Math.sin(lat2);
+        points.push(L.latLng(toDegrees(Math.atan2(z, Math.sqrt(x * x + y * y))), toDegrees(Math.atan2(y, x))));
+    }
+    return points;
+}
+
+// Shift longitudes by 360° where needed so no step is more than 180°, so a
+// route that crosses the date line goes the short way instead of round the world.
+function unwrapLongitudes(points) {
+    return points.reduce((route, point) => {
+        let lng = point.lng;
+        if (route.length) {
+            const previous = route[route.length - 1].lng;
+            while (lng - previous > 180) lng -= 360;
+            while (lng - previous < -180) lng += 360;
+        }
+        route.push(L.latLng(point.lat, lng));
+        return route;
+    }, []);
+}
 
 export default class extends Controller {
     static get targets() {
@@ -39,7 +126,7 @@ const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
         const map = this.map;
         var hasMarker = false;
         const start = new L.LatLng(this.mapTarget.dataset.startLat, this.mapTarget.dataset.startLon);
-        const pointList = [start];
+        const stops = [{latLng: start, entry: null, airport: null}];
         bounds.extend(start);
         this.entryTargets.forEach(entry => {
             const lat = entry.dataset.lat;
@@ -59,12 +146,13 @@ const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
                     }
                 });
                 this.markersByEntry.set(entry, marker);
-                this.pointIndexByEntry.set(entry, pointList.length);
-                pointList.push(marker.getLatLng());
+                stops.push({latLng: marker.getLatLng(), entry: entry, airport: entry.dataset.airport || null});
                 bounds.extend(marker.getLatLng());
                 hasMarker = true;
             }
         });
+
+        const pointList = this.buildRoute(stops);
 
         // The whole route, faded. The travelled part is drawn over it.
         const firstpolyline = new L.Polyline(pointList, {
@@ -83,6 +171,55 @@ const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
             map.fitBounds(bounds);
             this.observeEntries();
         }
+    }
+
+    // The points of the route through every stop, with flights drawn along the
+    // great circle. Records which point each post is at in pointIndexByEntry.
+    buildRoute(stops) {
+        const route = [stops[0].latLng];
+        let i = 1;
+        while (i < stops.length) {
+            const arrival = this.findFlightArrival(stops, i);
+            if (arrival === null) {
+                route.push(stops[i].latLng);
+                this.pointIndexByEntry.set(stops[i].entry, route.length - 1);
+                i++;
+                continue;
+            }
+            const arc = greatCircle(stops[i - 1].latLng, stops[arrival].latLng);
+            // Posts made in flight sit at the nearest point on the arc.
+            for (let k = i; k < arrival; k++) {
+                this.pointIndexByEntry.set(stops[k].entry, route.length + nearestPointIndex(arc, stops[k].latLng));
+            }
+            route.push(...arc);
+            this.pointIndexByEntry.set(stops[arrival].entry, route.length - 1);
+            i = arrival + 1;
+        }
+        return unwrapLongitudes(route);
+    }
+
+    // If the stop before stops[i] is at an airport and the next airport stop is a
+    // different one, that's a flight: return the arrival's index. Stops in
+    // between must lie along the flight's great circle, as if posted in flight.
+    // Otherwise (no flight, or a trip over land between airports) return null.
+    findFlightArrival(stops, i) {
+        const departure = stops[i - 1];
+        if (!departure.airport) {
+            return null;
+        }
+        let arrival = i;
+        while (arrival < stops.length && !stops[arrival].airport) {
+            arrival++;
+        }
+        if (arrival === stops.length || stops[arrival].airport === departure.airport) {
+            return null;
+        }
+        for (let k = i; k < arrival; k++) {
+            if (!isAlongGreatCircle(departure.latLng, stops[arrival].latLng, stops[k].latLng, IN_FLIGHT_MAX_OFF_ARC_KM)) {
+                return null;
+            }
+        }
+        return arrival;
     }
 
     disconnect() {
