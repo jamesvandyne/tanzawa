@@ -51,6 +51,10 @@ export default class extends Controller {
             style: 'bar',
             provider: this.provider,
             showMarker: false,
+            // The public Nominatim server doesn't allow search as you type, so
+            // search on enter and list the matches to pick from.
+            autoComplete: false,
+            showResultListOnSubmit: true,
         });
         this.map.addControl(searchControl);
         // setup event handlers
