@@ -36,6 +36,20 @@ class TestGetVisiblePublishedPosts:
 
 
 @pytest.mark.django_db
+class TestGetPublicPostsForUser:
+    def test_loads_posts_and_entry_details_in_one_query(self, factory, django_assert_num_queries):
+        factory.StatusEntry()
+        factory.ReplyEntry()
+        factory.CheckinEntry()
+
+        with django_assert_num_queries(1):
+            entries = [t_post.ref_t_entry for t_post in queries.get_public_posts_for_user(None)]
+            details = [[hasattr(entry, name) for name in ("t_reply", "t_location", "t_checkin")] for entry in entries]
+
+        assert sorted(details) == [[False, False, False], [False, True, True], [True, False, False]]
+
+
+@pytest.mark.django_db
 class TestGetClusterMapCheckins:
     @pytest.fixture(autouse=True)
     def frozen_now(self, time_machine):

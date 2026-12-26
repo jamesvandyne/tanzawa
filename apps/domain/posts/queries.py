@@ -37,9 +37,7 @@ def get_public_posts_for_user(
         posts = posts.filter(m_post_kind__key__in=kinds)
     return (
         posts.exclude(visibility=Visibility.UNLISTED)
-        .select_related("ref_t_entry")
-        .prefetch_related(
-            "ref_t_entry",
+        .select_related(
             "ref_t_entry__t_reply",
             "ref_t_entry__t_location",
             "ref_t_entry__t_checkin",
