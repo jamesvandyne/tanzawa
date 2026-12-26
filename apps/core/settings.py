@@ -104,6 +104,7 @@ for module in (BASE_DIR / "tanzawa_plugin").iterdir():
 
 
 MIDDLEWARE = [
+    "interfaces.common.middleware.head.HeadMiddleware",
     "django.middleware.gzip.GZipMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -122,7 +123,7 @@ ROOT_URLCONF = "core.urls"
 
 if DEBUG:
     INSTALLED_APPS.append("debug_toolbar")
-    MIDDLEWARE.insert(1, "debug_toolbar.middleware.DebugToolbarMiddleware")
+    MIDDLEWARE.insert(2, "debug_toolbar.middleware.DebugToolbarMiddleware")
     INTERNAL_IPS = [
         "127.0.0.1",
     ]
