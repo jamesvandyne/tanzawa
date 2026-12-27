@@ -12,6 +12,11 @@ class PermissionDenied(Exception):
 
 
 def get_token_with_scope(*, key: str, action: str) -> TToken:
+    # A blank key is never a valid credential: tokens are stored with key="" between
+    # authorization and code exchange, so matching on an empty key would authenticate a
+    # request as the owner of any pending (or abandoned) authorization.
+    if not key:
+        raise TokenNotFound()
     try:
         t_token = TToken.objects.get(key__exact=key)
     except TToken.DoesNotExist:
@@ -23,6 +28,8 @@ def get_token_with_scope(*, key: str, action: str) -> TToken:
 
 
 def get_user_for_token(*, key: str):
+    if not key:
+        raise TToken.DoesNotExist
     return TToken.objects.select_related("user").get(key__exact=key).user
 
 
