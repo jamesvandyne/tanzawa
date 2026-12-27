@@ -189,6 +189,31 @@ class TestIndieAuthAuthorizeRequest:
         monkeypatch.setattr("interfaces.public.indieweb.serializers.discoverAuthEndpoints", m)
         return m
 
+    @pytest.fixture
+    def dashboard_ninka_mock(self, monkeypatch):
+        from ninka.indieauth import discoverAuthEndpoints
+
+        m = mock.Mock(discoverAuthEndpoints, autospec=True)
+        monkeypatch.setattr("interfaces.dashboard.indieweb.serializers.discoverAuthEndpoints", m)
+        return m
+
+    def test_rejects_redirect_uri_not_registered_for_client(
+        self, target, client, dashboard_ninka_mock, user, post_data
+    ):
+        """
+        A redirect_uri on a different host than client_id must be confirmed against the
+        client's registered endpoints; otherwise no authorization code is issued.
+        """
+        post_data["client_id"] = "https://good-app.example/"
+        post_data["redirect_uri"] = "https://attacker.evil/callback"
+        dashboard_ninka_mock.return_value = {"redirect_uri": []}
+        client.force_login(user=user)
+
+        response = client.post(target, data=post_data)
+
+        assert response.status_code == 400
+        assert TToken.objects.count() == 0
+
     def test_returns_code_no_scope(self, target, client, ninka_mock, user, post_data):
         """
         Confirm that we can create token requests for authorization only requests. i.e. no scope
