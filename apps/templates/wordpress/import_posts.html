@@ -5,6 +5,14 @@
         {% include "fragments/messages.html" %}
     {% endif %}
     <h1 class="text-xl">Importing Posts</h1>
+    {% if failed_posts %}
+        <h2 class="mt-2">These posts couldn't be imported</h2>
+        <ul class="mb-2">
+            {% for failed_post in failed_posts %}
+                <li>❌ {{ failed_post.guid }}: {{ failed_post.reason }}</li>
+            {% endfor %}
+        </ul>
+    {% endif %}
     <ul>
         {% if unimported_attachments %}
             <li>❌ Finish importing attachments.</li>

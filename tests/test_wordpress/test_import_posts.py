@@ -215,3 +215,46 @@ class TestImportPosts:
 
         entry = entry_models.TEntry.objects.get()
         assert wordpress_models.TWordpressPost.objects.get().t_post == entry.t_post
+
+    def test_reports_success(self, import_items):
+        response = import_items(_item())
+
+        assert "Imported Posts" in response.content.decode()
+        assert response.context["failed_posts"] == []
+
+    def test_reports_failed_posts(self, import_items):
+        """
+        Given an export with posts that can't be imported
+        Expect the other posts to be imported, and the failed ones to be listed with a reason
+        """
+        checkin_without_location = _fixture("checkin.xml").replace("mf2_location", "other")
+        broken_metadata = "<wp:meta_key>mf2_checkin</wp:meta_key><wp:meta_value>broken</wp:meta_value>"
+
+        response = import_items(
+            _item(post_id=1, date="2999-01-01 00:00:00"),
+            checkin_without_location,
+            _item(post_id=2, meta=broken_metadata),
+            _item(post_id=3, content="Works"),
+        )
+
+        assert entry_models.TEntry.objects.get().p_summary == "Works"
+        content = response.content.decode()
+        assert "Imported Posts" not in content
+        assert "Imported 1 of 4 posts" in content
+        assert "https://example.com/?p=1" in content
+        assert "The publish date can&#x27;t be in the future." in content
+        assert "The check-in doesn&#x27;t have a location." in content
+        assert "https://example.com/?p=2" in content
+        assert "https://example.com/?p=3" not in content
+
+    def test_reports_post_missing_from_export(self, client, user):
+        client.force_login(user)
+        export_file = base.ContentFile(EXPORT.format(items="").encode(), name="export.xml")
+        wordpress_post = factories.WordpressPost(
+            t_wordpress__export_file=export_file, guid="https://example.com/?p=<b>1</b>"
+        )
+
+        content = self._post(client, wordpress_post.t_wordpress).content.decode()
+
+        assert "The post isn&#x27;t in the export file." in content
+        assert "<b>1</b>" not in content

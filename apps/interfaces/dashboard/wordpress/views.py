@@ -125,12 +125,32 @@ def import_posts(request, pk):
         "postkind_map": t_wordpress.ref_t_post_kind.filter(m_post_kind__isnull=False).exists(),
     }
     if request.method == "POST":
-        soup = BeautifulSoup(t_wordpress.export_file.read(), "xml")
-
-        for t_post in t_wordpress.ref_t_wordpress_post.all():
-            try:
-                importer.import_post(request, t_post, soup)
-            except importer.PostImportError as e:
-                logger.error("Unable to import %s: %s", t_post.guid, e)
-        messages.success(request, "Imported Posts 🎉")
+        failed_posts = _import_posts(request, t_wordpress)
+        context["failed_posts"] = failed_posts
+        if failed_posts:
+            post_count = t_wordpress.ref_t_wordpress_post.count()
+            messages.error(request, f"Imported {post_count - len(failed_posts)} of {post_count} posts.")
+        else:
+            messages.success(request, "Imported Posts 🎉")
     return render(request, "wordpress/import_posts.html", context=context)
+
+
+def _import_posts(request, t_wordpress: TWordpress) -> list[dict[str, str]]:
+    """
+    Import every post in the export. Returns the posts that failed, and why.
+    """
+    soup = BeautifulSoup(t_wordpress.export_file.read(), "xml")
+    failed_posts = []
+    for t_wordpress_post in t_wordpress.ref_t_wordpress_post.all():
+        try:
+            importer.import_post(request, t_wordpress_post, soup)
+        except importer.PostImportError as e:
+            reason = str(e)
+        except Exception:
+            # Exports hold data from many plugins. One bad post shouldn't stop the others from being imported.
+            logger.exception("Unable to import t_wordpress_post.uuid=%s", t_wordpress_post.uuid)
+            reason = "Something unexpected went wrong. See the server's log for details."
+        else:
+            continue
+        failed_posts.append({"guid": t_wordpress_post.guid, "reason": reason})
+    return failed_posts
