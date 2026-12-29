@@ -27,6 +27,7 @@ def _replace_images(request, wordpress_post: wordpress_models.TWordpressPost, co
             wordpress_models.TWordpressAttachment.objects.filter(
                 t_wordpress_id=wordpress_post.t_wordpress_id,
                 guid__startswith=image_url,
+                t_file__isnull=False,
             )
             .select_related("t_file")
             .first()
@@ -39,7 +40,7 @@ def _replace_images(request, wordpress_post: wordpress_models.TWordpressPost, co
                 image.replace_with(tag)
         else:
             logger.info(
-                "%s has no attachment is possibly a dead url t_wordpress_post.uuid=%s",
+                "%s has no imported attachment, is possibly a dead url t_wordpress_post.uuid=%s",
                 image_url,
                 wordpress_post.uuid,
             )

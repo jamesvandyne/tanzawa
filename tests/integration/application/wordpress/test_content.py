@@ -34,3 +34,19 @@ class TestPrepareContent:
 
         assert f'src="http://localhost{video.get_absolute_url()}"' in content
         assert "example.com" not in content
+
+    def test_keeps_image_that_is_not_imported(self, request_):
+        """
+        Given a post with an image whose attachment hasn't been imported yet
+        Expect the original image to be kept
+        """
+        wordpress_post = factories.WordpressPost()
+        factories.WordpressAttachment(
+            t_wordpress=wordpress_post.t_wordpress, guid="https://example.com/uploads/a.jpg", t_file=None
+        )
+
+        content = wordpress_content.prepare_content(
+            request_, wordpress_post, '<img src="https://example.com/uploads/a.jpg"/>'
+        )
+
+        assert content == '<p><img src="https://example.com/uploads/a.jpg"/></p>'
