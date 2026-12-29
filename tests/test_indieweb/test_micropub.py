@@ -71,21 +71,87 @@ class TestMicropub:
 
         assert response.status_code == 201
 
-    def test_validates_scope(
+    def test_scope_cannot_be_bypassed_with_action(
+        self,
+        target,
+        client,
+        auth_token,
+        client_id,
+        quill_note,
+        mock_send_webmention,
+    ):
+        """
+        Creating a post requires the ``create`` scope regardless of the ``action`` field.
+
+        A token holding only ``media`` must not be able to create a post by setting
+        ``action=media`` to satisfy the scope check.
+        """
+        from model_bakery import baker
+
+        from data.indieweb.models import MMicropubScope
+
+        t_token = baker.make("indieweb.TToken", key=auth_token, client_id=client_id)
+        t_token.micropub_scope.set(MMicropubScope.objects.filter(key="media"))
+
+        client.credentials(HTTP_AUTHORIZATION=f"Bearer {auth_token}")
+        quill_note["action"] = "media"
+        response = client.post(target, data=quill_note)
+
+        assert response.status_code == 400
+        assert response.json() == {"message": "Scope permission denied"}
+        assert TEntry.objects.count() == 0
+
+    def test_empty_token_does_not_authenticate(
+        self,
+        target,
+        client,
+        auth_token,
+        client_id,
+        quill_note,
+        mock_send_webmention,
+    ):
+        """
+        An empty access token must never authenticate, even when an un-exchanged
+        authorization token (stored with key="") exists for a user.
+        """
+        from model_bakery import baker
+
+        from data.indieweb.models import MMicropubScope
+
+        pending = baker.make("indieweb.TToken", auth_token="pending-code", key="", client_id=client_id)
+        pending.micropub_scope.set(MMicropubScope.objects.filter(key="create"))
+
+        quill_note["access_token"] = ""
+        response = client.post(target, data=quill_note)
+
+        assert response.status_code == 400
+        assert response.json() == {"message": "Invalid request. No credentials provided."}
+        assert TEntry.objects.count() == 0
+
+    def test_sanitizes_script_from_content(
         self,
         target,
         client,
         t_token_access,
         auth_token,
         client_id,
-        quill_note,
         mock_send_webmention,
     ):
+        """
+        HTML submitted via Micropub must be sanitized before it is stored, since entry
+        content is rendered verbatim on public pages.
+        """
         client.credentials(HTTP_AUTHORIZATION=f"Bearer {auth_token}")
-        quill_note["action"] = "delete"
-        response = client.post(target, data=quill_note)
-        assert response.status_code == 400
-        assert response.json() == {"message": "Scope permission denied"}
+        response = client.post(
+            target,
+            data={"h": "entry", "content": "<p>hi</p><script>alert(1)</script><img src=x onerror=alert(2)>"},
+        )
+
+        assert response.status_code == 201
+        e_content = TEntry.objects.last().e_content
+        assert "<script" not in e_content
+        assert "onerror" not in e_content
+        assert "<p>hi</p>" in e_content
 
     @pytest.mark.time_machine("2021-02-13 12:30:59")
     def test_handles_embeded_base64_images(

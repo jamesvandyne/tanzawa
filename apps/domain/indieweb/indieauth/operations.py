@@ -20,10 +20,14 @@ class PermissionDenied(Exception):
     pass
 
 
-def authenticate_request(*, request) -> str:
+def authenticate_request(*, request, action: str = "create") -> str:
+    # The required scope is determined by the operation the caller performs, never by
+    # a client-supplied ``action`` field. The Micropub endpoint only creates entries, so
+    # it requires the ``create`` scope; trusting request data here would let a token with
+    # any single scope (e.g. ``media``) create posts by setting ``action`` to that scope.
     token_key = _extract_token_from_request(request)
     try:
-        queries.get_token_with_scope(key=token_key, action=request.data.get("action", "create"))
+        queries.get_token_with_scope(key=token_key, action=action)
     except queries.PermissionDenied:
         raise PermissionDenied()
     except queries.TokenNotFound:
@@ -50,6 +54,10 @@ def create_token_for_user(*, user, client_id: str, scope: Iterable[models.MMicro
 
 
 def revoke_token(*, key: str) -> None:
+    # Guard against an empty key, which would otherwise match and delete every
+    # not-yet-exchanged token (all of which are stored with key="").
+    if not key:
+        return
     models.TToken.objects.filter(key__exact=key).delete()
 
 

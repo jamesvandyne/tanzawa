@@ -90,6 +90,19 @@ def indieauth_authorize_request(request):
     """
     form = IndieAuthAuthorizationForm(request.POST)
     if form.is_valid():
+        # Re-validate that redirect_uri belongs to client_id before issuing a code. The
+        # fields are posted from the (tamperable) authorization form, so without this an
+        # authorization code could be handed to an attacker-controlled redirect_uri.
+        verification = IndieAuthAuthorizationSerializer(
+            data={
+                "client_id": form.cleaned_data["client_id"],
+                "redirect_uri": form.cleaned_data["redirect_uri"],
+                "state": form.cleaned_data["state"],
+            }
+        )
+        if not verification.is_valid():
+            return HttpResponseBadRequest(verification.errors.values())
+
         redirect_uri = f"{form.cleaned_data['redirect_uri']}?state={form.cleaned_data['state']}"
         t_token = indieauth.operations.create_token_for_user(
             user=request.user, client_id=form.cleaned_data["client_id"], scope=form.cleaned_data["scope"]

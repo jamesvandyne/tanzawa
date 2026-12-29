@@ -9,6 +9,7 @@ from data.files import models as file_models
 from data.post import models as post_models
 from data.streams import models as stream_models
 from data.trips import models as trip_models
+from domain.entry import sanitize
 
 
 @transaction.atomic
@@ -41,7 +42,7 @@ def create_entry(
 
     entry = entry_models.TEntry.objects.create(
         t_post=post,
-        e_content=e_content,
+        e_content=sanitize.clean(e_content),
         p_summary=summary,
         p_name=title,
     )
@@ -86,7 +87,7 @@ def update_entry(
 
     entry.update_title_content_summary(
         title=title,
-        e_content=e_content,
+        e_content=sanitize.clean(e_content),
         p_summary=summary,
     )
 
