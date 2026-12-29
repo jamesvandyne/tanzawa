@@ -5,42 +5,16 @@ from bs4 import BeautifulSoup
 from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.db import transaction
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
-from django.template.defaultfilters import linebreaks_filter, safe
 from django.urls import reverse
 from django.utils.decorators import method_decorator
 from django.views.generic import CreateView, ListView
 
-from application.indieweb.location import location_to_pointfield_input
-from data.entry.models import TCheckin, TLocation
-from data.wordpress.models import (
-    TCategory,
-    TPostKind,
-    TWordpress,
-    TWordpressAttachment,
-    TWordpressPost,
-)
-from domain.entry import sanitize
+from data.wordpress.models import TCategory, TPostKind, TWordpress, TWordpressAttachment
 from domain.images.images import bytes_as_upload_image
-from domain.indieweb.utils import download_image, render_attachment
-from domain.wordpress import extract
-from interfaces.dashboard.entry.forms import (
-    CreateArticleForm,
-    CreateBookmarkForm,
-    CreateCheckinForm,
-    CreateReplyForm,
-    CreateStatusForm,
-    TCheckinModelForm,
-    TLocationModelForm,
-    TSyndicationModelForm,
-    UpdateArticleForm,
-    UpdateBookmarkForm,
-    UpdateCheckinForm,
-    UpdateReplyForm,
-    UpdateStatusForm,
-)
+from domain.indieweb.utils import download_image
+from interfaces.dashboard.wordpress import importer
 from interfaces.dashboard.wordpress.forms import (
     TCategoryModelForm,
     TPostKindModelForm,
@@ -151,172 +125,32 @@ def import_posts(request, pk):
         "postkind_map": t_wordpress.ref_t_post_kind.filter(m_post_kind__isnull=False).exists(),
     }
     if request.method == "POST":
-        soup = BeautifulSoup(t_wordpress.export_file.read(), "xml")
-
-        for t_post in t_wordpress.ref_t_wordpress_post.all():
-            import_post(request, t_post, soup)
-        messages.success(request, "Imported Posts 🎉")
+        failed_posts = _import_posts(request, t_wordpress)
+        context["failed_posts"] = failed_posts
+        if failed_posts:
+            post_count = t_wordpress.ref_t_wordpress_post.count()
+            messages.error(request, f"Imported {post_count - len(failed_posts)} of {post_count} posts.")
+        else:
+            messages.success(request, "Imported Posts 🎉")
     return render(request, "wordpress/import_posts.html", context=context)
 
 
-def import_post(request, t_wordpress_post: TWordpressPost, soup: BeautifulSoup):  # noqa: C901  too complex (32)!
-    guid = soup.find("guid", text=t_wordpress_post.guid)
-    t_post = t_wordpress_post.t_post
-    if t_post:
-        t_entry = t_post.ref_t_entry
-    else:
-        t_entry = None
-
-    if not guid:
-        raise forms.ValidationError("Guid doesn't exist in export file")
-    item = guid.parent
-    logging.info("Processing %s", guid)
-    named_forms = {}
-    dt_published = extract.extract_published_date(item)
-    categories = extract.extract_categories(item)
-    form_data = {
-        "p_name": item.find("title").text,
-        "e_content": item.find("encoded").text,
-        "m_post_status": "".join(extract.extract_post_status(item)),
-        "dt_published": dt_published.isoformat() if dt_published else None,
-        "streams": TCategory.objects.exclude(m_stream__isnull=True)
-        .filter(nice_name__in=[nice_name for _, nice_name in categories])
-        .values_list("m_stream_id", flat=True),
-    }
-
-    reply = extract.extract_in_reply_to(item)
-    bookmark_of = extract.extract_bookmark(item)
-    if reply:
-        logging.info("Has reply")
-        form_data.update(
-            {
-                "u_in_reply_to": reply.url,
-                "title": reply.title,
-                "author": reply.author.name if reply.author else "",
-                "summary": reply.description,
-            }
-        )
-    elif bookmark_of:
-        logging.info("Has bookmark")
-        form_data.update(
-            {
-                "u_bookmark_of": bookmark_of.url,
-                "title": bookmark_of.title or bookmark_of.url,
-                "author": bookmark_of.author.name if bookmark_of.author else "",
-                "summary": bookmark_of.description,
-            }
-        )
-
-    # Process related content
-    location = extract.extract_location(item)
-    checkin = extract.extract_checkin(item)
-    syndication = extract.extract_syndication(item)
-    if location:
-        logging.info("Has location")
-        location["point"] = location_to_pointfield_input(location["point"])
+def _import_posts(request, t_wordpress: TWordpress) -> list[dict[str, str]]:
+    """
+    Import every post in the export. Returns the posts that failed, and why.
+    """
+    soup = BeautifulSoup(t_wordpress.export_file.read(), "xml")
+    failed_posts = []
+    for t_wordpress_post in t_wordpress.ref_t_wordpress_post.all():
         try:
-            t_location = t_entry.t_location
-        except (TLocation.DoesNotExist, AttributeError):
-            t_location = None
-
-        named_forms["location"] = TLocationModelForm(data=location, instance=t_location)
-    if checkin:
-        logging.info("Has checkin")
-        try:
-            t_checkin = t_entry.t_checkin
-        except (TCheckin.DoesNotExist, AttributeError):
-            t_checkin = None
-        named_forms["checkin"] = TCheckinModelForm(data=checkin, instance=t_checkin)
-    if syndication:
-        logging.info("Has syndication")
-        for idx, syndication_url in enumerate(syndication):
-            t_syndication = t_entry.t_syndication.filter(url=syndication_url).first() if t_entry else None
-            named_forms[f"syndication_{idx}"] = TSyndicationModelForm(
-                data={"url": syndication_url}, instance=t_syndication
-            )
-
-    # Rewrite any image links
-    content = BeautifulSoup(form_data["e_content"], "html.parser")
-    images = extract.extract_images(content, t_wordpress_post.t_wordpress.base_site_url)
-    for image in images:
-        image_url = image["src"].replace("-scaled", "").replace("https://micro.blog/photos/200/", "")
-        image_attachment = (
-            TWordpressAttachment.objects.filter(
-                t_wordpress_id=t_wordpress_post.t_wordpress_id,
-                guid__startswith=image_url,
-            )
-            .select_related("t_file")
-            .first()
-        )
-        if image_attachment:
-            tag = BeautifulSoup(render_attachment(request, image_attachment.t_file), "html.parser")
-            if image.parent and image.parent.name == "a":
-                image.parent.replace_with(tag)
-            else:
-                image.replace_with(tag)
+            importer.import_post(request, t_wordpress_post, soup)
+        except importer.PostImportError as e:
+            reason = str(e)
+        except Exception:
+            # Exports hold data from many plugins. One bad post shouldn't stop the others from being imported.
+            logger.exception("Unable to import t_wordpress_post.uuid=%s", t_wordpress_post.uuid)
+            reason = "Something unexpected went wrong. See the server's log for details."
         else:
-            logger.info(
-                "%s has no attachment is possibly a dead url t_wordpress_post.uuid=%s",
-                image_url,
-                t_wordpress_post.uuid,
-            )
-    form_data["e_content"] = str(content)
-
-    # Append any attachments
-    if t_wordpress_post.path != "/":
-        for attachment in TWordpressAttachment.objects.filter(link__contains=t_wordpress_post.path):
-            if attachment.t_file:
-                if str(attachment.t_file.uuid) in form_data["e_content"]:
-                    # File was already inserted into the post in the image rewrite step above. Skip.
-                    continue
-
-                if attachment.t_file.mime_type.startswith("video"):
-                    form_data["e_content"].replace(
-                        attachment.guid,
-                        request.build_absolute_uri(attachment.t_file.get_absolute_url()),
-                    )
-                else:
-                    tag = render_attachment(request, attachment.t_file)
-                    form_data["e_content"] += tag
-
-    # Imports are saved through the form rather than domain.entry.operations, so sanitize here.
-    form_data["e_content"] = sanitize.clean(linebreaks_filter(safe(form_data["e_content"])))
-
-    if t_wordpress_post.t_post:
-        form_class = UpdateStatusForm
-        form_kwargs = {"instance": t_wordpress_post.t_post.ref_t_entry}
-        if form_data["p_name"]:
-            form_class = UpdateArticleForm
-        if form_data.get("u_in_reply_to"):
-            form_class = UpdateReplyForm
-        if form_data.get("u_bookmark_of"):
-            form_class = UpdateBookmarkForm
-        if named_forms.get("checkin"):
-            form_class = UpdateCheckinForm
-    else:
-        form_kwargs = {"p_author": request.user}
-        form_class = CreateStatusForm
-        if form_data["p_name"]:
-            form_class = CreateArticleForm
-        if form_data.get("u_in_reply_to"):
-            form_class = CreateReplyForm
-        if form_data.get("u_bookmark_of"):
-            form_class = CreateBookmarkForm
-        if named_forms.get("checkin"):
-            form_class = CreateCheckinForm
-
-    form = form_class(data=form_data, **form_kwargs)
-
-    if form.is_valid() and all(named_form.is_valid() for named_form in named_forms.values()):
-        form.prepare_data()
-        with transaction.atomic():
-            entry = form.save()
-
-            for named_form in named_forms.values():
-                named_form.prepare_data(entry)
-                named_form.save()
-
-            t_wordpress_post.t_post = entry.t_post
-            t_wordpress_post.save()
-    else:
-        logger.error(form.errors)
+            continue
+        failed_posts.append({"guid": t_wordpress_post.guid, "reason": reason})
+    return failed_posts

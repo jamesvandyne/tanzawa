@@ -21,5 +21,5 @@ from .settings import Settings
 from .streams import Stream
 from .trips import Trip
 from .users import User
-from .wordpress import WordpressPost
+from .wordpress import Wordpress, WordpressAttachment, WordpressPost
 from .wrapped import YearInReview

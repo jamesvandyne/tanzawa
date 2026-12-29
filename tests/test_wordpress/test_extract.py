@@ -4,7 +4,9 @@ import pytest
 from bs4 import BeautifulSoup
 from django.contrib.gis.geos import Point
 
+from core import constants
 from data.entry import dtos
+from domain.wordpress import extract
 
 
 @pytest.fixture
@@ -82,6 +84,23 @@ class TestExtractPostFormat:
         assert categories == [("Status", "post-format-status")]
 
 
+class TestExtractVisibility:
+    @pytest.mark.parametrize(
+        "status,password,visibility",
+        [
+            ("publish", "", constants.Visibility.PUBLIC),
+            ("draft", "", constants.Visibility.PUBLIC),
+            ("private", "", constants.Visibility.PRIVATE),
+            ("publish", "secret", constants.Visibility.PRIVATE),
+        ],
+    )
+    def test_extract_visibility(self, status, password, visibility):
+        soup = BeautifulSoup(
+            f"<item><status>{status}</status><post_password><![CDATA[{password}]]></post_password></item>", "xml"
+        )
+        assert extract.extract_visibility(soup) == visibility
+
+
 class TestExtractPublishedDate:
     @pytest.fixture
     def target(self):
@@ -136,7 +155,7 @@ class TestExtractLocation:
             "region": "Kanagawa",
             "country_name": "Japan",
             "postal_code": "224-0043",
-            "point": Point(35.522764, 139.590671),
+            "point": Point(139.590671, 35.522764),
         }
 
 
