@@ -5,6 +5,7 @@ from bs4 import BeautifulSoup
 from django.contrib.gis.geos import Point
 from django.utils.timezone import make_aware
 
+from core import constants
 from data.entry import dtos
 from data.entry.models import TEntry
 from data.post.models import MPostStatuses
@@ -21,6 +22,16 @@ def extract_images(soup: BeautifulSoup, domain) -> list[BeautifulSoup]:
 def extract_post_status(soup: BeautifulSoup) -> str:
     status_map = {"publish": MPostStatuses.published, "draft": MPostStatuses.draft}
     return status_map.get(soup.find("status").text, MPostStatuses.draft)
+
+
+def extract_visibility(soup: BeautifulSoup) -> constants.Visibility:
+    """
+    Private and password protected posts aren't public in WordPress, so don't make them public here.
+    """
+    password = soup.find("post_password")
+    if soup.find("status").text == "private" or (password and password.text.strip()):
+        return constants.Visibility.PRIVATE
+    return constants.Visibility.PUBLIC
 
 
 def extract_published_date(soup: BeautifulSoup) -> datetime | None:
