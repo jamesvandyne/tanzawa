@@ -22,6 +22,7 @@ from data.wordpress.models import (
     TWordpressAttachment,
     TWordpressPost,
 )
+from domain.entry import sanitize
 from domain.images.images import bytes_as_upload_image
 from domain.indieweb.utils import download_image, render_attachment
 from domain.wordpress import extract
@@ -278,7 +279,8 @@ def import_post(request, t_wordpress_post: TWordpressPost, soup: BeautifulSoup):
                     tag = render_attachment(request, attachment.t_file)
                     form_data["e_content"] += tag
 
-    form_data["e_content"] = linebreaks_filter(safe(form_data["e_content"]))
+    # Imports are saved through the form rather than domain.entry.operations, so sanitize here.
+    form_data["e_content"] = sanitize.clean(linebreaks_filter(safe(form_data["e_content"])))
 
     if t_wordpress_post.t_post:
         form_class = UpdateStatusForm
