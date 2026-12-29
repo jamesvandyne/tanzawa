@@ -58,7 +58,7 @@ def _append_attachments(request, wordpress_post: wordpress_models.TWordpressPost
             continue
 
         if attachment.t_file.mime_type.startswith("video"):
-            content.replace(
+            content = content.replace(
                 attachment.guid,
                 request.build_absolute_uri(attachment.t_file.get_absolute_url()),
             )

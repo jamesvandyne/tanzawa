@@ -18,3 +18,10 @@ class WordpressPost(factory.django.DjangoModelFactory):
 
     t_wordpress = factory.SubFactory(Wordpress)
     path = "/2020/01/01/a-post/"
+
+
+class WordpressAttachment(factory.django.DjangoModelFactory):
+    class Meta:
+        model = models.TWordpressAttachment
+
+    t_wordpress = factory.SubFactory(Wordpress)
