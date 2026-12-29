@@ -8,12 +8,12 @@ from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
-from django.template.defaultfilters import linebreaks_filter, safe
 from django.urls import reverse
 from django.utils.decorators import method_decorator
 from django.views.generic import CreateView, ListView
 
 from application.indieweb.location import location_to_pointfield_input
+from application.wordpress import content as wordpress_content
 from data.entry.models import TCheckin, TLocation
 from data.wordpress.models import (
     TCategory,
@@ -24,7 +24,7 @@ from data.wordpress.models import (
 )
 from domain.entry import sanitize
 from domain.images.images import bytes_as_upload_image
-from domain.indieweb.utils import download_image, render_attachment
+from domain.indieweb.utils import download_image
 from domain.wordpress import extract
 from interfaces.dashboard.entry.forms import (
     CreateArticleForm,
@@ -159,7 +159,7 @@ def import_posts(request, pk):
     return render(request, "wordpress/import_posts.html", context=context)
 
 
-def import_post(request, t_wordpress_post: TWordpressPost, soup: BeautifulSoup):  # noqa: C901  too complex (32)!
+def import_post(request, t_wordpress_post: TWordpressPost, soup: BeautifulSoup):  # noqa: C901  too complex!
     guid = soup.find("guid", text=t_wordpress_post.guid)
     t_post = t_wordpress_post.t_post
     if t_post:
@@ -235,52 +235,10 @@ def import_post(request, t_wordpress_post: TWordpressPost, soup: BeautifulSoup):
                 data={"url": syndication_url}, instance=t_syndication
             )
 
-    # Rewrite any image links
-    content = BeautifulSoup(form_data["e_content"], "html.parser")
-    images = extract.extract_images(content, t_wordpress_post.t_wordpress.base_site_url)
-    for image in images:
-        image_url = image["src"].replace("-scaled", "").replace("https://micro.blog/photos/200/", "")
-        image_attachment = (
-            TWordpressAttachment.objects.filter(
-                t_wordpress_id=t_wordpress_post.t_wordpress_id,
-                guid__startswith=image_url,
-            )
-            .select_related("t_file")
-            .first()
-        )
-        if image_attachment:
-            tag = BeautifulSoup(render_attachment(request, image_attachment.t_file), "html.parser")
-            if image.parent and image.parent.name == "a":
-                image.parent.replace_with(tag)
-            else:
-                image.replace_with(tag)
-        else:
-            logger.info(
-                "%s has no attachment is possibly a dead url t_wordpress_post.uuid=%s",
-                image_url,
-                t_wordpress_post.uuid,
-            )
-    form_data["e_content"] = str(content)
-
-    # Append any attachments
-    if t_wordpress_post.path != "/":
-        for attachment in TWordpressAttachment.objects.filter(link__contains=t_wordpress_post.path):
-            if attachment.t_file:
-                if str(attachment.t_file.uuid) in form_data["e_content"]:
-                    # File was already inserted into the post in the image rewrite step above. Skip.
-                    continue
-
-                if attachment.t_file.mime_type.startswith("video"):
-                    form_data["e_content"].replace(
-                        attachment.guid,
-                        request.build_absolute_uri(attachment.t_file.get_absolute_url()),
-                    )
-                else:
-                    tag = render_attachment(request, attachment.t_file)
-                    form_data["e_content"] += tag
-
     # Imports are saved through the form rather than domain.entry.operations, so sanitize here.
-    form_data["e_content"] = sanitize.clean(linebreaks_filter(safe(form_data["e_content"])))
+    form_data["e_content"] = sanitize.clean(
+        wordpress_content.prepare_content(request, t_wordpress_post, form_data["e_content"])
+    )
 
     if t_wordpress_post.t_post:
         form_class = UpdateStatusForm
