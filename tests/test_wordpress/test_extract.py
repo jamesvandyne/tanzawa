@@ -136,7 +136,7 @@ class TestExtractLocation:
             "region": "Kanagawa",
             "country_name": "Japan",
             "postal_code": "224-0043",
-            "point": Point(35.522764, 139.590671),
+            "point": Point(139.590671, 35.522764),
         }
 
 

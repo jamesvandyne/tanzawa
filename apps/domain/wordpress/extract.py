@@ -127,9 +127,10 @@ def extract_location(soup: BeautifulSoup) -> dict[str, str | Point]:
             "region": get_string_from_dict(properties, b"region"),
             "country_name": get_string_from_dict(properties, b"country-name"),
             "postal_code": get_string_from_dict(properties, b"postal-code"),
+            # x is the longitude and y the latitude
             "point": Point(
-                _get_first_value_for_key(properties, b"latitude"),
                 _get_first_value_for_key(properties, b"longitude"),
+                _get_first_value_for_key(properties, b"latitude"),
             ),
         }
     return {}
