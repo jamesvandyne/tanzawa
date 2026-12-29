@@ -5,42 +5,16 @@ from bs4 import BeautifulSoup
 from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.db import transaction
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.decorators import method_decorator
 from django.views.generic import CreateView, ListView
 
-from application.indieweb.location import location_to_pointfield_input
-from application.wordpress import content as wordpress_content
-from data.entry.models import TCheckin, TLocation
-from data.wordpress.models import (
-    TCategory,
-    TPostKind,
-    TWordpress,
-    TWordpressAttachment,
-    TWordpressPost,
-)
-from domain.entry import sanitize
+from data.wordpress.models import TCategory, TPostKind, TWordpress, TWordpressAttachment
 from domain.images.images import bytes_as_upload_image
 from domain.indieweb.utils import download_image
-from domain.wordpress import extract
-from interfaces.dashboard.entry.forms import (
-    CreateArticleForm,
-    CreateBookmarkForm,
-    CreateCheckinForm,
-    CreateReplyForm,
-    CreateStatusForm,
-    TCheckinModelForm,
-    TLocationModelForm,
-    TSyndicationModelForm,
-    UpdateArticleForm,
-    UpdateBookmarkForm,
-    UpdateCheckinForm,
-    UpdateReplyForm,
-    UpdateStatusForm,
-)
+from interfaces.dashboard.wordpress import importer
 from interfaces.dashboard.wordpress.forms import (
     TCategoryModelForm,
     TPostKindModelForm,
@@ -154,127 +128,9 @@ def import_posts(request, pk):
         soup = BeautifulSoup(t_wordpress.export_file.read(), "xml")
 
         for t_post in t_wordpress.ref_t_wordpress_post.all():
-            import_post(request, t_post, soup)
+            try:
+                importer.import_post(request, t_post, soup)
+            except importer.PostImportError as e:
+                logger.error("Unable to import %s: %s", t_post.guid, e)
         messages.success(request, "Imported Posts 🎉")
     return render(request, "wordpress/import_posts.html", context=context)
-
-
-def import_post(request, t_wordpress_post: TWordpressPost, soup: BeautifulSoup):  # noqa: C901  too complex!
-    guid = soup.find("guid", text=t_wordpress_post.guid)
-    t_post = t_wordpress_post.t_post
-    if t_post:
-        t_entry = t_post.ref_t_entry
-    else:
-        t_entry = None
-
-    if not guid:
-        raise forms.ValidationError("Guid doesn't exist in export file")
-    item = guid.parent
-    logging.info("Processing %s", guid)
-    named_forms = {}
-    dt_published = extract.extract_published_date(item)
-    categories = extract.extract_categories(item)
-    form_data = {
-        "p_name": item.find("title").text,
-        "e_content": item.find("encoded").text,
-        "m_post_status": "".join(extract.extract_post_status(item)),
-        "dt_published": dt_published.isoformat() if dt_published else None,
-        "streams": TCategory.objects.exclude(m_stream__isnull=True)
-        .filter(nice_name__in=[nice_name for _, nice_name in categories])
-        .values_list("m_stream_id", flat=True),
-    }
-
-    reply = extract.extract_in_reply_to(item)
-    bookmark_of = extract.extract_bookmark(item)
-    if reply:
-        logging.info("Has reply")
-        form_data.update(
-            {
-                "u_in_reply_to": reply.url,
-                "title": reply.title,
-                "author": reply.author.name if reply.author else "",
-                "summary": reply.description,
-            }
-        )
-    elif bookmark_of:
-        logging.info("Has bookmark")
-        form_data.update(
-            {
-                "u_bookmark_of": bookmark_of.url,
-                "title": bookmark_of.title or bookmark_of.url,
-                "author": bookmark_of.author.name if bookmark_of.author else "",
-                "summary": bookmark_of.description,
-            }
-        )
-
-    # Process related content
-    location = extract.extract_location(item)
-    checkin = extract.extract_checkin(item)
-    syndication = extract.extract_syndication(item)
-    if location:
-        logging.info("Has location")
-        location["point"] = location_to_pointfield_input(location["point"])
-        try:
-            t_location = t_entry.t_location
-        except (TLocation.DoesNotExist, AttributeError):
-            t_location = None
-
-        named_forms["location"] = TLocationModelForm(data=location, instance=t_location)
-    if checkin:
-        logging.info("Has checkin")
-        try:
-            t_checkin = t_entry.t_checkin
-        except (TCheckin.DoesNotExist, AttributeError):
-            t_checkin = None
-        named_forms["checkin"] = TCheckinModelForm(data=checkin, instance=t_checkin)
-    if syndication:
-        logging.info("Has syndication")
-        for idx, syndication_url in enumerate(syndication):
-            t_syndication = t_entry.t_syndication.filter(url=syndication_url).first() if t_entry else None
-            named_forms[f"syndication_{idx}"] = TSyndicationModelForm(
-                data={"url": syndication_url}, instance=t_syndication
-            )
-
-    # Imports are saved through the form rather than domain.entry.operations, so sanitize here.
-    form_data["e_content"] = sanitize.clean(
-        wordpress_content.prepare_content(request, t_wordpress_post, form_data["e_content"])
-    )
-
-    if t_wordpress_post.t_post:
-        form_class = UpdateStatusForm
-        form_kwargs = {"instance": t_wordpress_post.t_post.ref_t_entry}
-        if form_data["p_name"]:
-            form_class = UpdateArticleForm
-        if form_data.get("u_in_reply_to"):
-            form_class = UpdateReplyForm
-        if form_data.get("u_bookmark_of"):
-            form_class = UpdateBookmarkForm
-        if named_forms.get("checkin"):
-            form_class = UpdateCheckinForm
-    else:
-        form_kwargs = {"p_author": request.user}
-        form_class = CreateStatusForm
-        if form_data["p_name"]:
-            form_class = CreateArticleForm
-        if form_data.get("u_in_reply_to"):
-            form_class = CreateReplyForm
-        if form_data.get("u_bookmark_of"):
-            form_class = CreateBookmarkForm
-        if named_forms.get("checkin"):
-            form_class = CreateCheckinForm
-
-    form = form_class(data=form_data, **form_kwargs)
-
-    if form.is_valid() and all(named_form.is_valid() for named_form in named_forms.values()):
-        form.prepare_data()
-        with transaction.atomic():
-            entry = form.save()
-
-            for named_form in named_forms.values():
-                named_form.prepare_data(entry)
-                named_form.save()
-
-            t_wordpress_post.t_post = entry.t_post
-            t_wordpress_post.save()
-    else:
-        logger.error(form.errors)
