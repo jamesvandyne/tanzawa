@@ -483,11 +483,32 @@ def photo_count(year: int, user_id: int | None) -> int:
     )
 
 
+def _public_years() -> range:
+    """
+    Return the years whose Year in Review is open to anonymous visitors.
+
+    Without a last year, a year is published once it is over.
+    """
+    site_settings = settings_queries.get_site_settings()
+    first = site_settings.year_in_review_published_from
+    last = site_settings.year_in_review_published_through
+    if not first and not last:
+        return range(0)
+    return range(first or datetime.MINYEAR, (last or timezone.localdate().year - 1) + 1)
+
+
 def is_year_public(year: int) -> bool:
     """
     Is the Year in Review for this year open to anonymous visitors?
     """
-    return year <= settings_queries.get_site_settings().year_in_review_published_through
+    return year in _public_years()
+
+
+def has_public_years() -> bool:
+    """
+    Is the Year in Review of any year open to anonymous visitors?
+    """
+    return bool(_public_years())
 
 
 @dataclasses.dataclass(frozen=True)
@@ -509,17 +530,17 @@ def published_years(user_id: int | None) -> list[PublishedYear]:
     """
     List the published Years in Review that have posts the visitor can see, newest first.
     """
-    published_through = settings_queries.get_site_settings().year_in_review_published_through
-    if not published_through:
+    public_years = _public_years()
+    if not public_years:
         return []
-    _, end = _year_bounds(published_through)
+    _, end = _year_bounds(public_years[-1])
     tz = timezone.get_default_timezone()
     years = (
         post_queries.get_visible_published_posts(user_id)
         .filter(dt_published__lt=end)
         .datetimes("dt_published", "year", order="DESC", tzinfo=tz)
     )
-    return [_published_year(year.year, user_id) for year in years]
+    return [_published_year(year.year, user_id) for year in years if year.year in public_years]
 
 
 def featured_year(user_id: int | None) -> PublishedYear | None:

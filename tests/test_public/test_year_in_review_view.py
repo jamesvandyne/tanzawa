@@ -39,6 +39,11 @@ class TestYearInReviewView:
 
         assert client.get(url).status_code == 404
 
+    def test_year_before_first_published_is_404(self, client, url, posts, factory):
+        factory.Settings(year_in_review_published_from=2026)
+
+        assert client.get(url).status_code == 404
+
     def test_no_setting_is_404(self, client, url, posts):
         assert client.get(url).status_code == 404
 
@@ -116,6 +121,16 @@ class TestWrappedNav:
         response = client.get(reverse("public:maps"))
 
         assert f'href="{reverse("public:wrapped")}"' in response.content.decode()
+
+    def test_hidden_until_the_first_year_ends(self, client, factory, time_machine):
+        factory.Settings(year_in_review_published_from=2026)
+        link = f'href="{reverse("public:wrapped")}"'
+
+        time_machine.move_to(datetime.datetime(2026, 6, 1, tzinfo=datetime.UTC), tick=False)
+        assert link not in client.get(reverse("public:maps")).content.decode()
+
+        time_machine.move_to(datetime.datetime(2027, 1, 2, tzinfo=datetime.UTC), tick=False)
+        assert link in client.get(reverse("public:maps")).content.decode()
 
     def test_hidden_until_a_year_is_published(self, client):
         response = client.get(reverse("public:maps"))

@@ -337,6 +337,21 @@ class TestPublishedYears:
             queries.PublishedYear(year=2023, posts=1, checkins=0),
         ]
 
+    def test_starts_from_first_year_and_skips_unfinished_years(self, note, factory):
+        factory.Settings(year_in_review_published_from=2024)
+        for year in (2023, 2024, 2025, 2026):
+            note(_at(3, year=year))
+
+        assert [year.year for year in queries.published_years(None)] == [2025, 2024]
+
+    def test_first_year_uses_site_timezone(self, note, factory, settings):
+        settings.TIME_ZONE = "Asia/Tokyo"
+        factory.Settings(year_in_review_published_from=2025)
+        # 2025-01-01 in Tokyo.
+        note(datetime.datetime(2024, 12, 31, 16, tzinfo=UTC))
+
+        assert [year.year for year in queries.published_years(None)] == [2025]
+
     def test_skips_years_with_only_hidden_posts(self, note, factory):
         factory.Settings(year_in_review_published_through=2025)
         note(_at(3, year=2024), visibility=constants.Visibility.PRIVATE)
@@ -351,6 +366,37 @@ class TestPublishedYears:
         note(datetime.datetime(2024, 12, 31, 16, tzinfo=UTC))
 
         assert queries.published_years(None) == []
+
+
+@pytest.mark.django_db
+class TestIsYearPublic:
+    @pytest.mark.parametrize(
+        "first, last, public",
+        [
+            (0, 0, []),
+            (0, 2024, [2023, 2024]),
+            (2024, 0, [2024, 2025]),
+            (2024, 2024, [2024]),
+            # An explicit last year publishes a year before it ends.
+            (2026, 2026, [2026]),
+            # Nothing is public until the first year ends.
+            (2026, 0, []),
+        ],
+    )
+    def test_range(self, factory, first, last, public):
+        factory.Settings(year_in_review_published_from=first, year_in_review_published_through=last)
+
+        assert [year for year in range(2023, 2028) if queries.is_year_public(year)] == public
+        assert queries.has_public_years() is bool(public)
+
+    def test_later_years_are_published_once_they_end(self, factory, time_machine):
+        factory.Settings(year_in_review_published_from=2026)
+
+        time_machine.move_to(datetime.datetime(2027, 1, 1, 12, tzinfo=UTC), tick=False)
+        assert [year for year in range(2025, 2029) if queries.is_year_public(year)] == [2026]
+
+        time_machine.move_to(datetime.datetime(2028, 1, 1, 12, tzinfo=UTC), tick=False)
+        assert [year for year in range(2025, 2029) if queries.is_year_public(year)] == [2026, 2027]
 
 
 @pytest.mark.django_db
