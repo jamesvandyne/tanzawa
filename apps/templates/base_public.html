@@ -1,4 +1,4 @@
-{% load static plugins indieweb %}
+{% load static plugins indieweb tanzawa %}
 <!doctype html>
 <html lang="en">
 <head>
@@ -34,6 +34,7 @@
     <div class="min-h-screen flex flex-col">
         <header class="p-2">
             {% block header %}
+            {% has_public_year_in_review as show_wrapped %}
             <nav  data-controller="reveal">
                 <div class="flex {% if centered_nav %}md:flex-col md:mx-auto{% endif %}">
                     <h1 class="text-secondary text-2xl {% if centered_nav %}md:mx-auto{% endif %}">
@@ -48,7 +49,7 @@
                     <a href="{% url "public:maps" %}" class="{% if 'maps' in selected %}border-b-4 border-secondary{% endif %} ml-2 leading-8 hidden md:inline-block"><span class="mr-1">🗺️</span><span>Maps</span></a>
                     <a href="{% url "public:blog" %}" class="{% if 'blog' in selected %}border-b-4 border-secondary{% endif %} ml-2 leading-8 hidden md:inline-block"><span class="mr-1">✏️️</span><span>Blog</span></a>
                     <a href="{% url "public:bookmarks" %}" class="{% if 'bookmarks' in selected %}border-b-4 border-secondary{% endif %} ml-2 leading-8 hidden md:inline-block"><span class="mr-1">🔗️️</span><span>Links</span></a>
-                    {% if request.settings.year_in_review_published_through %}
+                    {% if show_wrapped %}
                         <a href="{% url "public:wrapped" %}" class="{% if 'wrapped' in selected %}border-b-4 border-secondary{% endif %} ml-2 leading-8 hidden md:inline-block"><span class="mr-1">🎁</span><span>Wrapped</span></a>
                     {% endif %}
 
@@ -75,7 +76,7 @@
                     <li class="{% if 'maps' in selected %}border-l-4 border-secondary{% endif %} p-1 mb-2"><a href="{% url "public:maps" %}" class="w-full inline-block"><span class="mr-1">🗺️</span><span>Maps</span></a></li>
                     <li class="{% if 'blog' in selected %}border-l-4 border-secondary{% endif %} p-1 mb-2"><a href="{% url "public:blog" %}" class="w-full inline-block"><span class="mr-1">✏️</span><span>Blog</span></a></li>
                     <li class="{% if 'bookmarks' in selected %}border-l-4 border-secondary{% endif %} p-1 mb-2"><a href="{% url "public:bookmarks" %}" class="w-full inline-block"><span class="mr-1">🔗️</span><span>Links</span></a></li>
-                    {% if request.settings.year_in_review_published_through %}
+                    {% if show_wrapped %}
                         <li class="{% if 'wrapped' in selected %}border-l-4 border-secondary{% endif %} p-1 mb-2"><a href="{% url "public:wrapped" %}" class="w-full inline-block"><span class="mr-1">🎁</span><span>Wrapped</span></a></li>
                     {% endif %}
                     {% for plugin in request.plugin_pool.enabled_plugins %}
