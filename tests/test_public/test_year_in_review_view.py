@@ -150,7 +150,7 @@ class TestHomeBanner:
 
         response = client.get(reverse("public:home"))
 
-        assert "2025 in Review is here" in response.content.decode()
+        assert "2025 Wrapped is here" in response.content.decode()
         assert f'href="{reverse("public:year_in_review", args=[2025])}"' in response.content.decode()
 
     def test_hidden_after_january(self, client, published, time_machine):
@@ -158,4 +158,4 @@ class TestHomeBanner:
 
         response = client.get(reverse("public:home"))
 
-        assert "in Review is here" not in response.content.decode()
+        assert "Wrapped is here" not in response.content.decode()

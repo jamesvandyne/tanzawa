@@ -19,7 +19,7 @@ def index(request: http.HttpRequest) -> http.HttpResponse:
     context = {
         "years": queries.published_years(user_id),
         "selected": ["wrapped"],
-        "title": "Year in Review",
+        "title": "Wrapped",
     }
     return render(request, "public/wrapped/index.html", context=context)
 
@@ -38,6 +38,6 @@ def year_in_review(request: http.HttpRequest, year: int) -> http.HttpResponse:
         "checkin_map": {"points": [dataclasses.asdict(point) for point in review.core.checkin_map_points]},
         "is_preview": not queries.is_year_public(year),
         "selected": ["wrapped"],
-        "title": f"{year} in Review",
+        "title": f"{year} Wrapped",
     }
     return render(request, "public/wrapped/year_in_review.html", context=context)
