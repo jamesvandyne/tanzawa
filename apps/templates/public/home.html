@@ -18,7 +18,7 @@
                 <a href="{% url 'public:year_in_review' featured.year %}" class="flex items-center gap-4 border-2 border-secondary-600 rounded p-4 mb-6 hover:border-secondary-700">
                     <span class="text-4xl">🎁</span>
                     <span>
-                        <span class="block text-xl">{{ featured.year }} in Review is here</span>
+                        <span class="block text-xl">{{ featured.year }} Wrapped is here</span>
                         <span class="help-text">{{ featured.posts|floatformat:"0g" }} post{{ featured.posts|pluralize }}{% if featured.checkins %} and {{ featured.checkins|floatformat:"0g" }} check-in{{ featured.checkins|pluralize }}{% endif %}. Take a look →</span>
                     </span>
                 </a>
